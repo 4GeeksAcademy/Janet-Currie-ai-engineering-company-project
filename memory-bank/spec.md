@@ -1,5 +1,20 @@
 # Spec — Active iteration
 
+## Milestone 9 Part 2 requirements
+
+1. A signed-in user starts generation only for an `intake_complete` ticket. The request returns `202` and does not run the graph.
+2. The worker loads the stored handoff, metadata, and three department rows. It does not open the PDF.
+3. Each department gets at most three generation attempts. A passing section is not regenerated. Exhaustion keeps the last safe draft and sets `needs_human_review` without dropping other sections.
+4. Readability uses the existing local Flesch measure with a floor of 40. `overall_pass` is true only when readability, relevance, compliance, and the privacy gate all pass.
+5. The page shows a generate action, polls while drafting, and labels an automated pass as pre-review rather than approval.
+6. Part 3 statuses and approval controls are not implemented.
+
+## Milestone 9 Part 2 acceptance
+
+- [x] Generation, evaluation, persistence, API, and UI follow the requirements above.
+- [x] Focused tests pass without a live model, Redis, or Qdrant.
+- [ ] Live Meridian, Thames, and MedFlow drafts are reported only when the model settings are present. Those settings are empty, so this stays open.
+
 ## Milestone 9 Part 1 requirements
 
 1. Signed-in staff can upload one PDF at `/backoffice/rfp`. `POST /rfp/tickets` returns `202` with `analyzing` and `queued`. The request does not convert the PDF or call a model.

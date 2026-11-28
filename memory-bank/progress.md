@@ -2,7 +2,7 @@
 
 ## Current state
 
-Working branch is `milestone-9`. Milestone 9 Part 1 is implemented in the existing API, Celery worker, and staff UI. Part 2 and Part 3 are not started. The Part 1 contract is archived. Live Meridian, Thames, and MedFlow uploads are unverified because `LLM_API_KEY`, `LLM_BASE_URL`, and `GENERATION_MODEL_ID` are empty. Docker is not running, so the API and worker images were not rebuilt.
+Working branch is `milestone-9`. Milestone 9 Part 2 (proposal drafts and evaluation) is the active build on top of the shipped Part 1 intake. Part 3 is not started. Live model drafts stay unverified until `LLM_API_KEY`, `LLM_BASE_URL`, and `GENERATION_MODEL_ID` are set.
 
 ## Completed (standing)
 
@@ -10,6 +10,10 @@ Working branch is `milestone-9`. Milestone 9 Part 1 is implemented in the existi
 
 ## Completed (this iteration)
 
+- Added proposal drafting on the existing RFP ticket. `POST /rfp/tickets/{ticket_id}/response-generation` claims `drafting` / `queued` and the worker receives only `ticket_id`.
+- Added the response graph beside the intake package. It drafts Revenue, Clinical, and Compliance, evaluates readability, relevance, and compliance, and revises a failing section up to 3 times.
+- Stored attempt history in `rfp_section_evaluation`. Latest safe drafts stay in the reserved section columns. A PHI candidate is replaced by the fixed withheld sentence.
+- An all-pass run stays `under_evaluation` with `processing_state=succeeded`. Exhaustion stays `needs_human_review` and is a successful task. The existing RFP page starts, polls, and renders the safe drafts.
 - Added opaque PDF intake at `POST /rfp/tickets`, ticket reads, and reprocess on the same ticket. Tables are created by the existing `init_db()`.
 - Added `data/pipelines/rfp_intake/` and Celery task `app.tasks.rfp_intake`. The privacy gate runs before any model call. `intake_complete` is one transaction.
 - Added `/backoffice/rfp` inside the existing staff shell, with the nav label `RFP intake`.
@@ -38,6 +42,11 @@ Working branch is `milestone-9`. Milestone 9 Part 1 is implemented in the existi
 
 ## Validation results
 
+- From `services/api`: `uv run pytest ../../tests/pipelines/rfp_intake tests/test_rfp_api.py tests/test_rfp_persistence.py tests/test_rfp_task.py tests/test_rfp_response.py tests/test_serialization_audit.py -q --tb=line` passed: 55 passed.
+- From `services/api`: `uv run pytest -q --tb=line` passed: 281 passed, 1 skipped, 1 existing deprecation warning, in 244.41s. This suite does not collect `tests/pipelines/rfp_intake`.
+- `npm test -w uis/web -- --watchAll=false src/lib/__tests__/rfp.test.ts src/components/__tests__/RfpIntake.test.tsx`: 11 passed. One earlier run of the same command timed out on the existing upload test while the API suite was running; the rerun passed.
+- `npm run typecheck` completed with no errors for `uis/website` and `uis/web`.
+- `LLM_API_KEY`, `LLM_BASE_URL`, and `GENERATION_MODEL_ID` are unset, so live Meridian, Thames, and MedFlow drafts were not run. The page was not exercised in the browser for generation.
 - From `services/api`: `uv run pytest ../../tests/pipelines/rfp_intake -q` passed (20 tests) before the full suite.
 - From `services/api`: `uv run pytest tests/test_rfp_api.py tests/test_rfp_persistence.py tests/test_rfp_task.py tests/test_serialization_audit.py -q` passed (17 tests).
 - From `services/api`: `uv run pytest -q --tb=line` passed: 275 passed, 1 skipped, 1 existing deprecation warning, in 135.03s. This suite does not collect `tests/pipelines/rfp_intake`.
@@ -79,9 +88,9 @@ No 4Geeks model ids or API key are in the local env files. Live model answers, i
 
 ## Next steps
 
-1. When `LLM_API_KEY`, `LLM_BASE_URL`, and `GENERATION_MODEL_ID` are set, upload the Meridian, Thames, and MedFlow PDFs through the signed-in page and record the three outcomes.
-2. With Docker running, rebuild the API and worker images and confirm both containers see `data/raw`.
-3. Knowledge-helper live scoring stays separate: set the two model ids and `RAG_MIN_SCORE`, then run `python -m process.rag` and `python data/eval/recall_at_3.py`. Do not invent those values.
+1. When the model settings exist, run Meridian, Thames, and MedFlow through Part 2 and record the drafts separately from the deterministic tests.
+2. Knowledge-helper live scoring stays separate.
+3. Do not commit or push until asked.
 
 ## Run commands (durable)
 
@@ -101,4 +110,4 @@ python3 data/pipelines/pipeline.py
 docker compose up --build
 ```
 
-Last updated: 2026-11-27
+Last updated: 2026-11-28

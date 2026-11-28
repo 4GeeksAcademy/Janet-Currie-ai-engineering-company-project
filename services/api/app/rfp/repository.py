@@ -8,8 +8,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
 from app.database import get_engine
-from app.rfp.models import RfpDepartmentSection, RfpMetadataRecord, RfpTicket, utcnow
-from pipelines.rfp_intake.schemas import DEPARTMENTS
+from app.rfp.models import RfpDepartmentSection, RfpMetadataRecord, RfpSectionEvaluation, RfpTicket, utcnow
+from pipelines.rfp_intake.guidelines import aspect_refs
+from pipelines.rfp_intake.handoff import InputRejected, validate_part1, validate_part3
+from pipelines.rfp_intake.schemas import DEPARTMENT_ORDER, DEPARTMENTS
 
 ACTIVE_PROCESSING = frozenset({"queued", "running", "retrying"})
 
@@ -290,6 +292,223 @@ def metadata_for(ticket_id: str) -> RfpMetadataRecord | None:
         if row is not None:
             session.expunge(row)
         return row
+
+
+PART2_BUSY = frozenset({"queued", "running", "retrying"})
+
+
+def is_part2_ready(status: str, processing_state: str) -> bool:
+    return processing_state == "succeeded" and status in {"under_evaluation", "needs_human_review"}
+
+
+def load_response_packet(ticket_id: str) -> dict:
+    ticket = get_ticket(ticket_id)
+    if ticket is None:
+        raise TicketNotFound(ticket_id)
+    meta = metadata_for(ticket_id)
+    sections = sections_for(ticket_id)
+    by_id = {section.department_id: section for section in sections}
+    departments = []
+    for department_id in DEPARTMENT_ORDER:
+        section = by_id.get(department_id)
+        if section is None:
+            continue
+        blob = section.evaluation_results or {}
+        departments.append(
+            {
+                "department_id": department_id,
+                "owner": section.owner_name,
+                "key_aspects": list(section.key_aspects or []),
+                "open_questions": list(section.open_questions or []),
+                "aspects": aspect_refs(department_id, list(section.key_aspects or [])),
+                "generation_status": blob.get("generation_status"),
+            }
+        )
+    return {
+        "ticket_id": ticket.ticket_id,
+        "rfp_id": ticket.rfp_id,
+        "client_name": None if meta is None else meta.client_name,
+        "client_country": None if meta is None else meta.client_country,
+        "currency": None if meta is None else meta.currency,
+        "program_type": None if meta is None else meta.program_type,
+        "covered_population": None if meta is None else meta.covered_population,
+        "deadline": None if meta is None else meta.deadline,
+        "budget_range": None if meta is None else meta.budget_range,
+        "contains_phi": bool(ticket.contains_phi),
+        "departments": departments,
+    }
+
+
+def claim_response(ticket_id: str) -> tuple[RfpTicket, bool]:
+    """Return the ticket and whether a new worker run should be published."""
+
+    with _session() as session:
+        row = _require(session, ticket_id)
+        if is_part2_ready(row.status, row.processing_state):
+            raise TicketConflict("ready")
+        if row.status in {"drafting", "under_evaluation"} and row.processing_state in PART2_BUSY:
+            session.expunge(row)
+            return row, False
+        if row.contains_phi or row.status not in {"intake_complete", "drafting", "under_evaluation"}:
+            raise TicketConflict("ineligible")
+        if row.status == "intake_complete":
+            try:
+                validate_part1(load_response_packet(ticket_id))
+            except InputRejected as exc:
+                raise TicketConflict("ineligible") from exc
+        row.status = "drafting"
+        row.processing_state = "queued"
+        _touch(row)
+        session.add(row)
+        session.commit()
+        session.refresh(row)
+        session.expunge(row)
+        return row, True
+
+
+def mark_response_running(ticket_id: str) -> None:
+    _set_response_processing(ticket_id, "running", "under_evaluation")
+
+
+def mark_response_retrying(ticket_id: str) -> None:
+    _set_response_processing(ticket_id, "retrying", None)
+
+
+def mark_response_failed(ticket_id: str) -> None:
+    with _session() as session:
+        row = _require(session, ticket_id)
+        if is_part2_ready(row.status, row.processing_state):
+            return
+        row.processing_state = "failed"
+        _touch(row)
+        session.add(row)
+        session.commit()
+
+
+def _set_response_processing(ticket_id: str, processing_state: str, status: str | None) -> None:
+    with _session() as session:
+        row = _require(session, ticket_id)
+        if row.status not in {"drafting", "under_evaluation"}:
+            return
+        row.processing_state = processing_state
+        if status is not None:
+            row.status = status
+        _touch(row)
+        session.add(row)
+        session.commit()
+
+
+def persist_response(ticket_id: str, sections: list[dict], *, max_attempts: int) -> str:
+    with _session() as session:
+        ticket = _require(session, ticket_id)
+        stored = session.exec(
+            select(RfpDepartmentSection).where(RfpDepartmentSection.ticket_id == ticket.ticket_id)
+        ).all()
+        by_id = {row.department_id: row for row in stored}
+        incoming = {item["department_id"]: item for item in sections}
+        ordered = []
+        for department_id in DEPARTMENT_ORDER:
+            row = by_id.get(department_id)
+            if row is None:
+                raise TicketConflict("incomplete")
+            current = incoming.get(department_id)
+            blob = row.evaluation_results or {}
+            if blob.get("generation_status") == "passed" or current is None:
+                ordered.append(_stored_section(row))
+                continue
+            row.draft_content = current["draft_content"]
+            row.contains_phi = bool(current.get("contains_phi"))
+            row.evaluation_results = {
+                "generation_status": current["disposition"],
+                "max_generation_attempts": max_attempts,
+                "last_feedback": (current.get("evaluation") or {}).get("feedback_for_generator") or "",
+                "attempts_used": current["attempts_used"],
+                "latest": current.get("evaluation") or {},
+            }
+            row.updated_at = utcnow()
+            session.add(row)
+            session.flush()
+            existing_attempts = {
+                item.attempt_number
+                for item in session.exec(
+                    select(RfpSectionEvaluation).where(
+                        RfpSectionEvaluation.department_section_id == row.id
+                    )
+                ).all()
+            }
+            for entry in current.get("history") or []:
+                attempt_number = int(entry.get("attempt_number") or current["attempts_used"])
+                if attempt_number in existing_attempts:
+                    continue
+                session.add(
+                    RfpSectionEvaluation(
+                        department_section_id=row.id,
+                        ticket_id=ticket.ticket_id,
+                        department_id=department_id,
+                        attempt_number=attempt_number,
+                        evaluation=entry,
+                        feedback=entry.get("feedback_for_generator") or "",
+                    )
+                )
+            ordered.append(current)
+        meta = session.exec(
+            select(RfpMetadataRecord).where(RfpMetadataRecord.ticket_id == ticket.ticket_id)
+        ).first()
+        payload = {
+            "ticket_id": ticket.ticket_id,
+            "rfp_id": ticket.rfp_id,
+            "client_country": None if meta is None else meta.client_country,
+            "currency": None if meta is None else meta.currency,
+            "part2_ready": True,
+            "requires_compliance": True,
+            "contains_phi": False,
+            "sections": ordered,
+        }
+        try:
+            validate_part3(payload, max_attempts=max_attempts)
+        except InputRejected as exc:
+            session.rollback()
+            raise TicketConflict(exc.reason_code) from exc
+        outcome = (
+            "needs_human_review"
+            if any(item.get("disposition") != "passed" for item in ordered)
+            else "under_evaluation"
+        )
+        ticket.status = outcome
+        ticket.processing_state = "succeeded"
+        _touch(ticket)
+        session.add(ticket)
+        try:
+            session.commit()
+        except IntegrityError as exc:
+            session.rollback()
+            raise TicketConflict("duplicate") from exc
+        return outcome
+
+
+def section_counts(ticket_id: str) -> tuple[int, int]:
+    passed = 0
+    review = 0
+    for section in sections_for(ticket_id):
+        status = (section.evaluation_results or {}).get("generation_status")
+        if status == "passed":
+            passed += 1
+        elif status == "needs_human_review":
+            review += 1
+    return passed, review
+
+
+def _stored_section(row: RfpDepartmentSection) -> dict:
+    blob = row.evaluation_results or {}
+    return {
+        "department_id": row.department_id,
+        "owner": row.owner_name,
+        "draft_content": row.draft_content,
+        "evaluation": blob.get("latest") or {},
+        "attempts_used": blob.get("attempts_used") or 1,
+        "disposition": blob.get("generation_status") or "passed",
+        "contains_phi": bool(row.contains_phi),
+    }
 
 
 def _require(session: Session, ticket_id: str) -> RfpTicket:

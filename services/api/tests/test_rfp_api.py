@@ -31,6 +31,7 @@ def test_anonymous_ticket_routes_are_rejected() -> None:
     assert client.post("/rfp/tickets").status_code == 401
     assert client.get("/rfp/tickets").status_code == 401
     assert client.get("/rfp/tickets/missing").status_code == 401
+    assert client.post("/rfp/tickets/missing/response-generation").status_code == 401
 
 
 def test_valid_pdf_returns_202_and_opaque_path(monkeypatch, tmp_path) -> None:

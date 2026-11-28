@@ -11,6 +11,7 @@ class TicketAccepted(BaseModel):
     ticket_id: str
     status: str
     processing_state: str
+    part2_ready: bool = False
 
 
 class TicketSummary(BaseModel):
@@ -21,6 +22,8 @@ class TicketSummary(BaseModel):
     client_country: str | None = None
     program_type: str | None = None
     outcome_reason_code: str | None = None
+    passed_sections: int = 0
+    review_sections: int = 0
     created_at: datetime
     updated_at: datetime
 
@@ -62,6 +65,10 @@ class DepartmentView(BaseModel):
     owner_name: str
     key_aspects: list[str] = Field(default_factory=list)
     open_questions: list[str] = Field(default_factory=list)
+    draft_content: str | None = None
+    generation_status: str | None = None
+    generation_attempts: int | None = None
+    evaluation: dict | None = None
 
 
 class TicketDetail(BaseModel):
@@ -70,6 +77,7 @@ class TicketDetail(BaseModel):
     processing_state: str
     outcome_reason_code: str | None = None
     message: str
+    part2_ready: bool = False
     contains_phi: bool
     requires_compliance_review: bool
     metadata: MetadataView | None = None
@@ -87,12 +95,25 @@ SAFE_MESSAGES = {
     "processing_failed": "Intake did not finish. You can retry this ticket.",
     "analyzing": "Intake is still running.",
     "intake_complete": "Intake analysis is ready. This is not a proposal or an approval.",
+    "drafting": "Proposal drafts are being written. This is not an approval.",
+    "under_evaluation": "Drafts are being checked. This is not an approval.",
+    "part2_ready": "Automated pre-review is complete. This is not a human approval.",
+    "needs_human_review": "At least one section needs human review. This is not an approval.",
+    "response_failed": "Drafting did not finish. You can try generation again.",
 }
 
 
+def part2_ready(status: str, processing_state: str) -> bool:
+    return processing_state == "succeeded" and status in {"under_evaluation", "needs_human_review"}
+
+
 def safe_message(status: str, processing_state: str, reason_code: str | None) -> str:
+    if processing_state == "failed" and status in {"drafting", "under_evaluation"}:
+        return SAFE_MESSAGES["response_failed"]
     if processing_state == "failed":
         return SAFE_MESSAGES["processing_failed"]
+    if status == "under_evaluation" and processing_state == "succeeded":
+        return SAFE_MESSAGES["part2_ready"]
     if reason_code in SAFE_MESSAGES:
         return SAFE_MESSAGES[reason_code]
     if status in SAFE_MESSAGES:

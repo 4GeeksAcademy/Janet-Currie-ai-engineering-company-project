@@ -160,6 +160,12 @@ Standing decisions that still constrain work. Completed-iteration snapshots: [`a
 | RFP model calls use `LLM_API_KEY`, `LLM_BASE_URL`, and `GENERATION_MODEL_ID` from `data/pipelines/rfp_intake/` | The worker does not mount `data/process`. Tests inject a fake client |
 | `markitdown==0.0.1a3` belongs to `services/api` and `requirements.txt` | Current `markitdown[pdf]` pulls `onnxruntime`, which has no wheel for this Mac's x86_64 platform. 0.0.1a3 converts PDFs through pdfminer and installs here. It is not added to `scripts/requirements.txt` |
 | Readability is calculated in `data/pipelines/rfp_intake/metadata.py` | `textstat` installs a top-level `tests` package that shadows `services/api/tests`. The three scores use the standard formulas and a small syllable count |
+| Part 2 attempt history is a new `rfp_section_evaluation` table | `create_all` creates a missing table and does not add columns to existing tables. Draft text stays in the reserved `draft_content` column |
+| Part 2 readiness is derived from status and `processing_state` | `task_id` and `outcome_reason_code` remain the Part 1 record. Ready means `succeeded` plus `under_evaluation` or `needs_human_review` |
+| Part 2 readability passes at Flesch Reading Ease 40 | The briefing gives no numeric threshold. Empty or short text fails |
+| Each department gets three generation attempts | Attempt 1 is the first draft. Attempts 2 and 3 use the previous safe feedback. There is no fourth generation |
+| Part 2 does not retrieve from Qdrant | The indexed corpus is clinic policy, not proposal or BAA language |
+| Part 2 starts only from an explicit route | Intake does not enqueue generation |
 
 ## Rejected (for now)
 

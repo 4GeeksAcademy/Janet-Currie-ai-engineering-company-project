@@ -12,6 +12,7 @@ jest.mock("@/lib/rfp", () => {
     getTicket: jest.fn(),
     listTickets: jest.fn(),
     reprocessTicket: jest.fn(),
+    startGeneration: jest.fn(),
   };
 });
 
@@ -20,6 +21,7 @@ const rfp = jest.requireMock("@/lib/rfp") as {
   getTicket: jest.Mock;
   listTickets: jest.Mock;
   reprocessTicket: jest.Mock;
+  startGeneration: jest.Mock;
 };
 
 const owners = [
@@ -85,6 +87,7 @@ beforeEach(() => {
   rfp.getTicket.mockReset();
   rfp.listTickets.mockReset();
   rfp.reprocessTicket.mockReset();
+  rfp.startGeneration.mockReset();
   rfp.listTickets.mockResolvedValue([]);
 });
 
@@ -173,6 +176,7 @@ describe("RfpIntake", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/not_an_rfp/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Generate proposal drafts" })).not.toBeInTheDocument();
   });
 
   it("does not render a raw server error", async () => {
@@ -208,5 +212,91 @@ describe("RfpIntake", () => {
     expect(screen.getByRole("button", { name: "Retry intake" })).toBeInTheDocument();
     expect(screen.queryByText(/503/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Traceback/)).not.toBeInTheDocument();
+  });
+
+  it("starts generation once for an intake-complete ticket and shows review copy", async () => {
+    rfp.uploadRfp.mockResolvedValue({ ticket_id: "t-1", status: "analyzing", processing_state: "queued" });
+    rfp.getTicket.mockResolvedValue({
+      ...completed(),
+      processing_state: "succeeded",
+      departments: owners.map((owner) => ({
+        ...owner,
+        draft_content: `${owner.owner_name} draft`,
+        generation_status: owner.department_id === "revenue" ? "needs_human_review" : "passed",
+        generation_attempts: owner.department_id === "revenue" ? 3 : 1,
+        evaluation: {
+          overall_pass: owner.department_id !== "revenue",
+          readability: { pass: true },
+          relevance: { pass: owner.department_id !== "revenue" },
+          compliance: { pass: true },
+        },
+      })),
+    });
+    let finish: (value: { ticket_id: string; status: string; processing_state: string }) => void = () => undefined;
+    rfp.startGeneration.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const user = userEvent.setup();
+    render(<RfpIntake pollDelayMs={20} />);
+    await user.upload(screen.getByLabelText("RFP PDF"), new File(["%PDF"], "request.pdf", { type: "application/pdf" }));
+    await user.click(screen.getByRole("button", { name: "Upload PDF" }));
+    const generate = await screen.findByRole("button", { name: "Generate proposal drafts" });
+    await user.click(generate);
+    await user.click(generate);
+    expect(rfp.startGeneration).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Provisional - human review required")).toBeInTheDocument();
+    expect(screen.getByText(/not a human approval/)).toBeInTheDocument();
+    expect(screen.getByText("Tom Callahan draft")).toBeInTheDocument();
+    expect(screen.getAllByText("Readability: pass")).toHaveLength(3);
+    expect(screen.getAllByText("Relevance: fail")).toHaveLength(1);
+    expect(screen.getAllByText("Compliance: pass")).toHaveLength(3);
+    finish({ ticket_id: "t-1", status: "drafting", processing_state: "queued" });
+  });
+
+  it("polls while drafts are being written and stops when the run is ready", async () => {
+    rfp.uploadRfp.mockResolvedValue({ ticket_id: "t-1", status: "analyzing", processing_state: "queued" });
+    rfp.getTicket
+      .mockResolvedValueOnce({
+        ...completed(),
+        status: "drafting",
+        processing_state: "running",
+        message: "Proposal drafts are being written. This is not an approval.",
+      })
+      .mockResolvedValueOnce({
+        ...completed(),
+        status: "under_evaluation",
+        processing_state: "succeeded",
+        part2_ready: true,
+        message: "Automated pre-review is complete. This is not a human approval.",
+      });
+    const user = userEvent.setup();
+    render(<RfpIntake pollDelayMs={20} />);
+    await user.upload(screen.getByLabelText("RFP PDF"), new File(["%PDF"], "request.pdf", { type: "application/pdf" }));
+    await user.click(screen.getByRole("button", { name: "Upload PDF" }));
+    expect(await screen.findByText(/Proposal drafts are being written/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Generate proposal drafts" })).not.toBeInTheDocument();
+    expect(await screen.findByText(/Automated pre-review is complete/)).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(rfp.getTicket).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers generation again after a drafting failure without the intake retry", async () => {
+    rfp.uploadRfp.mockResolvedValue({ ticket_id: "t-1", status: "analyzing", processing_state: "queued" });
+    rfp.getTicket.mockResolvedValue({
+      ...completed(),
+      status: "drafting",
+      processing_state: "failed",
+      message: "Drafting did not finish. You can try generation again.",
+    });
+    const user = userEvent.setup();
+    render(<RfpIntake pollDelayMs={20} />);
+    await user.upload(screen.getByLabelText("RFP PDF"), new File(["%PDF"], "request.pdf", { type: "application/pdf" }));
+    await user.click(screen.getByRole("button", { name: "Upload PDF" }));
+    expect(await screen.findByRole("button", { name: "Generate proposal drafts" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry intake" })).not.toBeInTheDocument();
+    expect(screen.getByText("Drafting did not finish. You can try generation again.")).toBeInTheDocument();
   });
 });

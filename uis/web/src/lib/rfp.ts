@@ -6,6 +6,7 @@ export type TicketAccepted = {
   ticket_id: string;
   status: string;
   processing_state: string;
+  part2_ready?: boolean;
 };
 
 export type TicketSummary = TicketAccepted & {
@@ -23,6 +24,15 @@ export type DepartmentView = {
   owner_name: string;
   key_aspects: string[];
   open_questions: string[];
+  draft_content?: string | null;
+  generation_status?: string | null;
+  generation_attempts?: number | null;
+  evaluation?: {
+    overall_pass?: boolean;
+    readability?: { pass?: boolean };
+    relevance?: { pass?: boolean };
+    compliance?: { pass?: boolean };
+  } | null;
 };
 
 export type TicketDetail = {
@@ -31,6 +41,7 @@ export type TicketDetail = {
   processing_state: string;
   outcome_reason_code: string | null;
   message: string;
+  part2_ready?: boolean;
   contains_phi: boolean;
   requires_compliance_review: boolean;
   metadata: {
@@ -57,12 +68,21 @@ export type TicketDetail = {
   departments: DepartmentView[];
 };
 
-export function isTerminal(ticket: { status: string; processing_state: string }): boolean {
-  return (
+export function isTerminal(ticket: {
+  status: string;
+  processing_state: string;
+  part2_ready?: boolean;
+}): boolean {
+  if (ticket.part2_ready) return true;
+  if (
     ticket.status === "intake_complete" ||
     ticket.status === "discarded" ||
-    ticket.processing_state === "failed"
-  );
+    ticket.status === "needs_human_review"
+  ) {
+    return true;
+  }
+  if (ticket.processing_state === "failed") return true;
+  return ticket.status === "under_evaluation" && ticket.processing_state === "succeeded";
 }
 
 export function messageForAccepted(processingState: string): string {
@@ -99,6 +119,20 @@ export async function getTicket(ticketId: string): Promise<TicketDetail> {
     await parseError(response);
   }
   return readJson<TicketDetail>(response);
+}
+
+export async function startGeneration(ticketId: string): Promise<TicketAccepted> {
+  const response = await apiFetch(`/rfp/tickets/${encodeURIComponent(ticketId)}/response-generation`, {
+    method: "POST",
+  });
+  if (response.status === 503) {
+    const accepted = await readJson<TicketAccepted>(response);
+    if (accepted.ticket_id) return accepted;
+  }
+  if (!response.ok) {
+    await parseError(response);
+  }
+  return readJson<TicketAccepted>(response);
 }
 
 export async function reprocessTicket(ticketId: string): Promise<TicketAccepted> {

@@ -12,6 +12,7 @@ import {
   listTickets,
   messageForAccepted,
   reprocessTicket,
+  startGeneration,
   uploadRfp,
 } from "@/lib/rfp";
 
@@ -25,6 +26,7 @@ export function RfpIntake({ pollDelayMs = 1000 }: Props) {
   const [detail, setDetail] = useState<TicketDetail | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [pollToken, setPollToken] = useState(0);
+  const [generating, setGenerating] = useState(false);
   const busy = useRef(false);
 
   useEffect(() => {
@@ -109,6 +111,33 @@ export function RfpIntake({ pollDelayMs = 1000 }: Props) {
     }
   }
 
+  async function onGenerate() {
+    if (!detail || busy.current) return;
+    busy.current = true;
+    setGenerating(true);
+    setError(null);
+    try {
+      const accepted = await startGeneration(detail.ticket_id);
+      setActiveId(accepted.ticket_id);
+      setDetail({
+        ...detail,
+        status: accepted.status,
+        processing_state: accepted.processing_state,
+        part2_ready: accepted.part2_ready,
+        message:
+          accepted.processing_state === "failed"
+            ? "Drafting did not finish. You can try generation again."
+            : "Proposal drafts are being written. This is not an approval.",
+      });
+      setPollToken((value) => value + 1);
+    } catch (err: unknown) {
+      setError(toUserMessage(err));
+    } finally {
+      busy.current = false;
+      setGenerating(false);
+    }
+  }
+
   async function onRetry() {
     if (!detail || busy.current) return;
     busy.current = true;
@@ -170,7 +199,14 @@ export function RfpIntake({ pollDelayMs = 1000 }: Props) {
         </p>
       ) : null}
 
-      {detail ? <TicketPanel detail={detail} onRetry={() => void onRetry()} /> : null}
+      {detail ? (
+        <TicketPanel
+          detail={detail}
+          generating={busy.current}
+          onGenerate={() => void onGenerate()}
+          onRetry={() => void onRetry()}
+        />
+      ) : null}
 
       <div className="space-y-3">
         <h3 className="text-lg font-semibold text-slate-900">Tickets</h3>
@@ -200,15 +236,41 @@ export function RfpIntake({ pollDelayMs = 1000 }: Props) {
   );
 }
 
-function TicketPanel({ detail, onRetry }: { detail: TicketDetail; onRetry: () => void }) {
+function TicketPanel({
+  detail,
+  generating,
+  onGenerate,
+  onRetry,
+}: {
+  detail: TicketDetail;
+  generating: boolean;
+  onGenerate: () => void;
+  onRetry: () => void;
+}) {
   const running = !isTerminal(detail);
+  const intakeFailed = detail.processing_state === "failed" && detail.status === "analyzing";
+  const canGenerate =
+    (detail.status === "intake_complete" && detail.processing_state === "succeeded") ||
+    ((detail.status === "drafting" || detail.status === "under_evaluation") &&
+      detail.processing_state === "failed");
   return (
     <article className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm" aria-live="polite">
+      <p className="text-sm text-slate-600">An automated pass is pre-review. It is not a human approval.</p>
       <p role="status" className="text-sm font-medium text-slate-800">
         {detail.message}
       </p>
+      {canGenerate ? (
+        <button
+          type="button"
+          onClick={onGenerate}
+          disabled={generating}
+          className="rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+        >
+          Generate proposal drafts
+        </button>
+      ) : null}
       {running ? <p className="text-sm text-slate-600">Status: {detail.status}. Queue: {detail.processing_state}.</p> : null}
-      {detail.processing_state === "failed" ? (
+      {intakeFailed ? (
         <button
           type="button"
           onClick={onRetry}
@@ -268,6 +330,19 @@ function DepartmentCard({ department }: { department: DepartmentView }) {
     <section className="rounded-lg border border-slate-200 bg-blue-50 p-4">
       <h3 className="text-sm font-semibold text-slate-900">{department.department_name}</h3>
       <p className="mt-1 text-sm text-slate-700">{department.owner_name}</p>
+      {department.generation_status === "needs_human_review" ? (
+        <p className="mt-2 text-sm font-semibold text-slate-900">Provisional - human review required</p>
+      ) : null}
+      {department.draft_content ? <p className="mt-2 text-sm text-slate-800">{department.draft_content}</p> : null}
+      {department.evaluation ? (
+        <ul className="mt-2 text-sm text-slate-700">
+          <li>Readability: {department.evaluation.readability?.pass ? "pass" : "fail"}</li>
+          <li>Relevance: {department.evaluation.relevance?.pass ? "pass" : "fail"}</li>
+          <li>Compliance: {department.evaluation.compliance?.pass ? "pass" : "fail"}</li>
+          <li>Overall: {department.evaluation.overall_pass ? "pass" : "fail"}</li>
+          <li>Attempts: {department.generation_attempts ?? 0}</li>
+        </ul>
+      ) : null}
       <h4 className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-600">Key aspects</h4>
       <ul className="mt-1 list-disc space-y-1 pl-4 text-sm text-slate-800">
         {department.key_aspects.map((aspect) => (

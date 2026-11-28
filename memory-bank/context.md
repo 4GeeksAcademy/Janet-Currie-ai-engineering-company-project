@@ -2,15 +2,14 @@
 
 ## Goal
 
-Milestone 9 Part 1 only: turn an uploaded institutional PDF into a pollable RFP intake ticket. The existing staff UI and FastAPI app accept the file, the existing Celery worker runs a dedicated graph under `data/pipelines/rfp_intake/`, and Revenue Cycle sees department workstreams. Part 2 drafting and Part 3 arbitration are out of scope. The contract is archived at [`archive/2026-11-27-milestone-9-part-1/milestone-9-part-1-context.md`](archive/2026-11-27-milestone-9-part-1/milestone-9-part-1-context.md).
+Milestone 9 Part 2: turn a completed Part 1 intake into three provisional proposal sections, evaluate them, and revise only the sections that fail. Part 3 approval, arbitration, and final documents stay out of scope. Contract: [`milestone-9-part-2-context.md`](../milestone-9-part-2-context.md). Part 1 remains archived at [`archive/2026-11-27-milestone-9-part-1/milestone-9-part-1-context.md`](archive/2026-11-27-milestone-9-part-1/milestone-9-part-1-context.md).
 
 ## Scope (this iteration)
 
-- Authenticated `/backoffice/rfp` upload and ticket polling in `uis/web`.
-- `POST /rfp/tickets` returns `202` after an opaque save under repo-root `data/raw/<ticket_id>.pdf`. Conversion and models run only in the worker.
-- SQLModel tickets, metadata, department sections, and the Part 2 handoff on `DATABASE_URL`. `init_db()` creates the tables. No Alembic.
-- Deterministic privacy gate before any RFP model call. The staff-agent graph and `app/agent/privacy.py` stay unchanged.
-- Classifier, parallel `revenue` / `clinical` / `compliance` workers, and synthesizer. Status values are `analyzing`, `discarded`, and `intake_complete`.
+- `POST /rfp/tickets/{ticket_id}/response-generation` starts from `intake_complete` only. The worker receives `ticket_id` and does not re-read the PDF.
+- Drafts and evaluations stay on the existing department rows. Attempt history is a new `rfp_section_evaluation` child table created by `init_db()`. No Alembic and no new columns on `rfp_ticket` or `rfp_department_section`.
+- Parallel revenue, clinical, and compliance generators, then parallel readability, relevance, and compliance evaluators. Three attempts maximum. Flesch Reading Ease floor is 40.
+- The same `/backoffice/rfp` page starts generation, polls, and shows safe drafts. No Qdrant retrieval and no automatic chain from intake.
 
 ## Scope (standing)
 
@@ -54,7 +53,8 @@ Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai
 | `archive/2026-11-18-agent-gaurdrails/agent-gaurdrails-context.md` | Archived harness handoff |
 | `services/api/app/agent/` | Support agent, harness, privacy gate, and memory store. Do not add RFP nodes |
 | `uis/web/src/components/KnowledgeAssistant.tsx` | Staff entry for the compliance agent |
+| `milestone-9-part-2-context.md` | Part 2 implementation contract |
 | `archive/2026-11-27-milestone-9-part-1/milestone-9-part-1-context.md` | Archived Part 1 contract |
-| `data/pipelines/rfp_intake/` | Dedicated intake graph |
+| `data/pipelines/rfp_intake/` | Intake graph and Part 2 response graph |
 | `services/api/app/rfp/` | Ticket persistence and upload orchestration |
 | `uis/web/src/app/(protected)/backoffice/rfp/page.tsx` | Staff intake page |

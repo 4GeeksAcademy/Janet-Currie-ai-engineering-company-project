@@ -13,8 +13,11 @@ from app.rfp.repository import (
     get_ticket,
     list_tickets,
     metadata_for,
+    section_counts,
     sections_for,
 )
+from app.rfp.response import QueuePublishError as ResponseQueueError
+from app.rfp.response import start_response
 from app.rfp.schemas import (
     DepartmentView,
     MetadataView,
@@ -23,6 +26,7 @@ from app.rfp.schemas import (
     TicketDetail,
     TicketListResponse,
     TicketSummary,
+    part2_ready,
     safe_message,
 )
 from app.rfp.service import QueuePublishError, accept_pdf, reprocess_ticket
@@ -84,6 +88,7 @@ def get_rfp_tickets(
 ) -> TicketListResponse:
     items = []
     for ticket, meta in list_tickets(limit=limit, offset=offset):
+        passed, review = section_counts(ticket.ticket_id)
         items.append(
             TicketSummary(
                 ticket_id=ticket.ticket_id,
@@ -93,6 +98,8 @@ def get_rfp_tickets(
                 client_country=None if meta is None else meta.client_country,
                 program_type=None if meta is None else meta.program_type,
                 outcome_reason_code=ticket.outcome_reason_code,
+                passed_sections=passed,
+                review_sections=review,
                 created_at=ticket.created_at,
                 updated_at=ticket.updated_at,
             )
@@ -138,6 +145,37 @@ def reprocess_rfp_ticket(
     return TicketAccepted(**payload)
 
 
+@router.post(
+    "/tickets/{ticket_id}/response-generation",
+    response_model=TicketAccepted,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def start_rfp_response(
+    ticket_id: str,
+    _user: dict = Depends(get_current_user),
+) -> TicketAccepted | JSONResponse:
+    if get_ticket(ticket_id) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ticket not found")
+    try:
+        payload = start_response(ticket_id)
+    except TicketNotFound:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ticket not found") from None
+    except TicketConflict:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This ticket cannot start proposal drafts.",
+        ) from None
+    except ResponseQueueError as exc:
+        body = TicketAccepted(
+            ticket_id=exc.ticket_id,
+            status=exc.status,
+            processing_state="failed",
+            part2_ready=False,
+        )
+        return JSONResponse(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, content=body.model_dump())
+    return TicketAccepted(**payload)
+
+
 def _chunks(upload: UploadFile):
     while True:
         chunk = upload.file.read(64 * 1024)
@@ -146,9 +184,13 @@ def _chunks(upload: UploadFile):
         yield chunk
 
 
+_VISIBLE = {"intake_complete", "drafting", "under_evaluation", "needs_human_review"}
+
+
 def _detail(ticket) -> TicketDetail:
-    meta = metadata_for(ticket.ticket_id) if ticket.status == "intake_complete" else None
-    sections = sections_for(ticket.ticket_id) if ticket.status == "intake_complete" else []
+    visible = ticket.status in _VISIBLE
+    meta = metadata_for(ticket.ticket_id) if visible else None
+    sections = sections_for(ticket.ticket_id) if visible else []
     metadata = None
     if meta is not None:
         metadata = MetadataView(
@@ -176,6 +218,7 @@ def _detail(ticket) -> TicketDetail:
     departments = []
     for section in sorted(sections, key=lambda row: ("revenue", "clinical", "compliance").index(row.department_id)):
         info = DEPARTMENTS[section.department_id]
+        blob = section.evaluation_results or {}
         departments.append(
             DepartmentView(
                 department_id=section.department_id,
@@ -183,6 +226,10 @@ def _detail(ticket) -> TicketDetail:
                 owner_name=info["owner"],
                 key_aspects=list(section.key_aspects or []),
                 open_questions=list(section.open_questions or []),
+                draft_content=section.draft_content,
+                generation_status=blob.get("generation_status"),
+                generation_attempts=blob.get("attempts_used"),
+                evaluation=blob.get("latest"),
             )
         )
     return TicketDetail(
@@ -191,6 +238,7 @@ def _detail(ticket) -> TicketDetail:
         processing_state=ticket.processing_state,
         outcome_reason_code=ticket.outcome_reason_code,
         message=safe_message(ticket.status, ticket.processing_state, ticket.outcome_reason_code),
+        part2_ready=part2_ready(ticket.status, ticket.processing_state),
         contains_phi=bool(ticket.contains_phi),
         requires_compliance_review=bool(ticket.requires_compliance_review),
         metadata=metadata,

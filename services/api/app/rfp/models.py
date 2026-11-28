@@ -80,3 +80,17 @@ class RfpDepartmentSection(SQLModel, table=True):
     approval_status: str | None = Field(default=None, max_length=32)
     approver: str | None = None
     approved_at: datetime | None = None
+
+
+class RfpSectionEvaluation(SQLModel, table=True):
+    __tablename__ = "rfp_section_evaluation"
+    __table_args__ = (UniqueConstraint("department_section_id", "attempt_number"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    department_section_id: int = Field(foreign_key="rfp_department_section.id", index=True)
+    ticket_id: str = Field(max_length=64, index=True)
+    department_id: str = Field(max_length=32)
+    attempt_number: int
+    evaluation: dict = Field(sa_column=Column(JSON))
+    feedback: str = Field(default="", max_length=2000)
+    created_at: datetime = Field(default_factory=utcnow)
