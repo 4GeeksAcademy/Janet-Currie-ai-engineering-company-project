@@ -1,5 +1,5 @@
 import { apiFetch } from "@/lib/apiClient";
-import { uploadRfp } from "@/lib/rfp";
+import { isTerminal, startApproval, uploadRfp } from "@/lib/rfp";
 
 jest.mock("@/lib/apiClient", () => {
   const actual = jest.requireActual("@/lib/apiClient");
@@ -39,5 +39,26 @@ describe("uploadRfp", () => {
       status: "analyzing",
       processing_state: "failed",
     });
+  });
+});
+
+describe("approval client", () => {
+  it("posts an approval start without a request body", async () => {
+    api.apiFetch.mockResolvedValue({
+      ok: true,
+      status: 202,
+      json: async () => ({ ticket_id: "t-1", status: "under_evaluation", processing_state: "queued" }),
+    });
+    await expect(startApproval("t-1")).resolves.toMatchObject({ processing_state: "queued" });
+    expect(api.apiFetch).toHaveBeenCalledWith("/rfp/tickets/t-1/approval-workflow", { method: "POST" });
+  });
+
+  it("polls only while work is queued, running, or retrying", () => {
+    expect(isTerminal({ status: "waiting_for_approval", processing_state: "running" })).toBe(false);
+    expect(isTerminal({ status: "waiting_for_approval", processing_state: "queued" })).toBe(false);
+    expect(isTerminal({ status: "waiting_for_approval", processing_state: "succeeded" })).toBe(true);
+    expect(isTerminal({ status: "done", processing_state: "succeeded" })).toBe(true);
+    expect(isTerminal({ status: "under_evaluation", processing_state: "succeeded", part2_ready: true })).toBe(true);
+    expect(isTerminal({ status: "drafting", processing_state: "running" })).toBe(false);
   });
 });

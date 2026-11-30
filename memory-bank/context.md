@@ -2,14 +2,13 @@
 
 ## Goal
 
-Milestone 9 Part 2: turn a completed Part 1 intake into three provisional proposal sections, evaluate them, and revise only the sections that fail. Part 3 approval, arbitration, and final documents stay out of scope. The contract is archived at [`archive/2026-11-30-milestone-9-part-2/milestone-9-part-2-context.md`](archive/2026-11-30-milestone-9-part-2/milestone-9-part-2-context.md). Part 1 remains archived at [`archive/2026-11-27-milestone-9-part-1/milestone-9-part-1-context.md`](archive/2026-11-27-milestone-9-part-1/milestone-9-part-1-context.md).
+Milestone 9 Part 3: named department owners approve the current Part 2 drafts, conflicts follow the fixed arbiters, and one final proposal is stored on the same ticket. The contract is [`milestone-9-part-3-context.md`](../milestone-9-part-3-context.md). Parts 1 and 2 stay archived.
 
 ## Scope (this iteration)
 
-- `POST /rfp/tickets/{ticket_id}/response-generation` starts from `intake_complete` only. The worker receives `ticket_id` and does not re-read the PDF.
-- Drafts and evaluations stay on the existing department rows. Attempt history is a new `rfp_section_evaluation` child table created by `init_db()`. No Alembic and no new columns on `rfp_ticket` or `rfp_department_section`.
-- Parallel revenue, clinical, and compliance generators, then parallel readability, relevance, and compliance evaluators. Three attempts maximum. Flesch Reading Ease floor is 40.
-- The same `/backoffice/rfp` page starts generation, polls, and shows safe drafts. No Qdrant retrieval and no automatic chain from intake.
+- Start from a Part 2-ready ticket. Readiness stays the existing status plus `processing_state == "succeeded"`. New Part 3 rows live in new tables created by `init_db()`.
+- Three interruptible approval branches use a dedicated SQLite checkpointer. Revisions call the existing single-section generator and evaluators. The Part 2 draft column and attempt history stay the Part 2 record.
+- The same `/backoffice/rfp` page shows owner decisions, arbitration, and the final document.
 
 ## Scope (standing)
 
@@ -57,4 +56,5 @@ Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai
 | `archive/2026-11-27-milestone-9-part-1/milestone-9-part-1-context.md` | Archived Part 1 contract |
 | `data/pipelines/rfp_intake/` | Intake graph and Part 2 response graph |
 | `services/api/app/rfp/` | Ticket persistence and upload orchestration |
-| `uis/web/src/app/(protected)/backoffice/rfp/page.tsx` | Staff intake page |
+| `uis/web/src/app/(protected)/backoffice/rfp/page.tsx` | Staff RFP page, including Part 3 approval |
+| `milestone-9-part-3-context.md` | Part 3 contract plus this checkout's alignment notes |

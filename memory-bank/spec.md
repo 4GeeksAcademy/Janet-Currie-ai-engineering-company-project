@@ -1,5 +1,19 @@
 # Spec — Active iteration
 
+## Milestone 9 Part 3 requirements
+
+1. A signed-in user starts approval only for a Part 2-ready ticket. The request returns `202` and does not wait for a person.
+2. Each of Revenue, Clinical, and Compliance interrupts before a human decision. The mapped TinyDB user id is the only approver. Display name and role do not authorize the decision.
+3. One department can be approved while another stays interrupted. Reject keeps the ticket at `waiting_for_approval`. Request changes revises only that section, up to two Part 3 rounds.
+4. `phi-detected` and `baa-dpa-mismatch` stay with Claire Whitfield. `capacity-vs-population` stays with Tom Callahan and uses structured numbers on the Part 3 case. Hard privacy and agreement rules cannot be approved away.
+5. The final Markdown document is stored once, in Revenue, Clinical, Compliance order, and the ticket becomes `done` only after that write. The page shows decisions and the document on the existing RFP screen.
+
+## Milestone 9 Part 3 acceptance
+
+- [x] Approval, arbitration, final document, API, and UI follow the requirements above.
+- [x] Focused tests pass without a live model, Redis, or Postgres.
+- [ ] Live Meridian, Thames, and MedFlow runs stay unverified while the model settings are empty.
+
 ## Milestone 9 Part 2 requirements
 
 1. A signed-in user starts generation only for an `intake_complete` ticket. The request returns `202` and does not run the graph.
@@ -7,7 +21,7 @@
 3. Each department gets at most three generation attempts. A passing section is not regenerated. Exhaustion keeps the last safe draft and sets `needs_human_review` without dropping other sections.
 4. Readability uses the existing local Flesch measure with a floor of 40. `overall_pass` is true only when readability, relevance, compliance, and the privacy gate all pass.
 5. The page shows a generate action, polls while drafting, and labels an automated pass as pre-review rather than approval.
-6. Part 3 statuses and approval controls are not implemented.
+6. Part 3 approval is a later iteration on the same ticket.
 
 ## Milestone 9 Part 2 acceptance
 
@@ -22,7 +36,7 @@
 3. Tickets, RFP metadata, department sections, and `intake_summary` persist through SQLModel. Tests use temporary SQLite. `created_by_user_id` is `str(TinyDB id)`.
 4. The worker task receives `ticket_id` only. A privacy hit or non-RFP classification becomes `discarded` with a safe reason code. An accepted RFP completes only after revenue, clinical, and compliance rows and the handoff commit together.
 5. The page polls until a terminal business status or `processing_state=failed`, and shows fixed messages. It does not preview the PDF or render raw server errors.
-6. Part 2 and Part 3 behavior is not implemented.
+6. Proposal drafting and human approval are later iterations on the same ticket.
 
 ## Milestone 9 Part 1 acceptance
 

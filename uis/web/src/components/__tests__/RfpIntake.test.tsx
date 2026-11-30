@@ -13,6 +13,9 @@ jest.mock("@/lib/rfp", () => {
     listTickets: jest.fn(),
     reprocessTicket: jest.fn(),
     startGeneration: jest.fn(),
+    startApproval: jest.fn(),
+    submitDecision: jest.fn(),
+    getFinalDocument: jest.fn(),
   };
 });
 
@@ -22,6 +25,9 @@ const rfp = jest.requireMock("@/lib/rfp") as {
   listTickets: jest.Mock;
   reprocessTicket: jest.Mock;
   startGeneration: jest.Mock;
+  startApproval: jest.Mock;
+  submitDecision: jest.Mock;
+  getFinalDocument: jest.Mock;
 };
 
 const owners = [
@@ -88,6 +94,9 @@ beforeEach(() => {
   rfp.listTickets.mockReset();
   rfp.reprocessTicket.mockReset();
   rfp.startGeneration.mockReset();
+  rfp.startApproval.mockReset();
+  rfp.submitDecision.mockReset();
+  rfp.getFinalDocument.mockReset();
   rfp.listTickets.mockResolvedValue([]);
 });
 
@@ -298,5 +307,146 @@ describe("RfpIntake", () => {
     expect(await screen.findByRole("button", { name: "Generate proposal drafts" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Retry intake" })).not.toBeInTheDocument();
     expect(screen.getByText("Drafting did not finish. You can try generation again.")).toBeInTheDocument();
+  });
+
+  it("starts approval from a ready ticket and keeps department decisions independent", async () => {
+    rfp.uploadRfp.mockResolvedValue({ ticket_id: "t-1", status: "analyzing", processing_state: "queued" });
+    rfp.getTicket.mockResolvedValue({
+      ...completed(),
+      status: "under_evaluation",
+      processing_state: "succeeded",
+      part2_ready: true,
+      message: "Automated pre-review is complete. This is not a human approval.",
+    });
+    rfp.startApproval.mockResolvedValue({
+      ticket_id: "t-1",
+      status: "under_evaluation",
+      processing_state: "queued",
+      part2_ready: false,
+    });
+    const user = userEvent.setup();
+    render(<RfpIntake pollDelayMs={20} />);
+    await user.upload(screen.getByLabelText("RFP PDF"), new File(["%PDF"], "request.pdf", { type: "application/pdf" }));
+    await user.click(screen.getByRole("button", { name: "Upload PDF" }));
+    await user.click(await screen.findByRole("button", { name: "Start approval review" }));
+    expect(rfp.startApproval).toHaveBeenCalledWith("t-1");
+  });
+
+  it("lets one owner decide while another department stays available", async () => {
+    rfp.uploadRfp.mockResolvedValue({ ticket_id: "t-1", status: "analyzing", processing_state: "queued" });
+    const approval = (departmentId: string, canDecide: boolean, hardBlocked = false) => ({
+      department_id: departmentId,
+      status: "pending",
+      owner_name: owners.find((item) => item.department_id === departmentId)?.owner_name,
+      content_version: 1,
+      revision_rounds: 0,
+      can_decide: canDecide,
+      allowed_decisions: hardBlocked ? ["reject", "request_changes"] : ["approve", "reject", "request_changes"],
+      hard_blocked: hardBlocked,
+      evaluation_summary: { overall_pass: !hardBlocked, hard_blockers: hardBlocked ? ["HC-PHI-001"] : [] },
+      conflicts: hardBlocked
+        ? [
+            {
+              trigger_id: "phi-detected",
+              arbiter_name: "Claire Whitfield",
+              arbiter_department_id: "compliance",
+              affected_departments: ["compliance"],
+              allowed_actions: ["request_changes"],
+              round_number: 0,
+              status: "open",
+              can_resolve: false,
+            },
+          ]
+        : [],
+    });
+    rfp.getTicket.mockResolvedValue({
+      ...completed(),
+      status: "waiting_for_approval",
+      processing_state: "succeeded",
+      part2_ready: false,
+      message: "Department owners are reviewing the current drafts. This is not a finished proposal.",
+      departments: owners.map((owner) => ({ ...owner, draft_content: `${owner.owner_name} draft` })),
+      approvals: [approval("revenue", true), approval("clinical", true), approval("compliance", true, true)],
+    });
+    rfp.submitDecision.mockResolvedValue({
+      ticket_id: "t-1",
+      department_id: "clinical",
+      status: "waiting_for_approval",
+      processing_state: "queued",
+      content_version: 1,
+    });
+    const user = userEvent.setup();
+    render(<RfpIntake pollDelayMs={20} />);
+    await user.upload(screen.getByLabelText("RFP PDF"), new File(["%PDF"], "request.pdf", { type: "application/pdf" }));
+    await user.click(screen.getByRole("button", { name: "Upload PDF" }));
+    const approve = await screen.findAllByRole("button", { name: "Approve" });
+    expect(approve).toHaveLength(3);
+    expect(approve[1]).toBeEnabled();
+    expect(approve[2]).toBeDisabled();
+    const changes = screen.getAllByRole("button", { name: "Request changes" });
+    expect(changes[0]).toBeEnabled();
+    expect(screen.getByText(/Arbiter Claire Whitfield/)).toBeInTheDocument();
+    expect(screen.getByText(/Trigger phi-detected/)).toBeInTheDocument();
+    await user.click(approve[1]);
+    expect(changes[0]).toBeEnabled();
+    expect(screen.getByRole("dialog", { name: "Confirm approval" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(rfp.submitDecision).toHaveBeenCalledWith("t-1", "clinical", { decision: "approve", content_version: 1 });
+    expect(screen.getAllByRole("button", { name: "Request changes" }).length).toBeGreaterThan(0);
+  });
+
+  it("opens the final document only after the ticket is done", async () => {
+    rfp.uploadRfp.mockResolvedValue({ ticket_id: "t-1", status: "analyzing", processing_state: "queued" });
+    rfp.getTicket.mockResolvedValue({
+      ...completed(),
+      status: "done",
+      processing_state: "succeeded",
+      message: "The proposal document is ready for staff to read. It is not a signed contract.",
+      final_document: {
+        final_document_id: "doc-1",
+        currency: "USD",
+        generated_at: "2026-11-30T18:00:00Z",
+        available: true,
+      },
+    });
+    rfp.getFinalDocument.mockResolvedValue({
+      ticket_id: "t-1",
+      rendered_markdown: "Currency: USD",
+      currency: "USD",
+      content_hash: "abc",
+    });
+    const user = userEvent.setup();
+    render(<RfpIntake pollDelayMs={20} />);
+    await user.upload(screen.getByLabelText("RFP PDF"), new File(["%PDF"], "request.pdf", { type: "application/pdf" }));
+    await user.click(screen.getByRole("button", { name: "Upload PDF" }));
+    expect(screen.queryByRole("button", { name: "Start approval review" })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Open final document" }));
+    expect(await screen.findByText("Currency: USD")).toBeInTheDocument();
+    expect(rfp.getFinalDocument).toHaveBeenCalledWith("t-1");
+  });
+
+  it("keeps polling while approval work is queued and stops when the review is waiting", async () => {
+    rfp.uploadRfp.mockResolvedValue({ ticket_id: "t-1", status: "analyzing", processing_state: "queued" });
+    rfp.getTicket
+      .mockResolvedValueOnce({
+        ...completed(),
+        status: "waiting_for_approval",
+        processing_state: "running",
+        message: "Approval review is starting.",
+      })
+      .mockResolvedValueOnce({
+        ...completed(),
+        status: "waiting_for_approval",
+        processing_state: "succeeded",
+        message: "Department owners are reviewing the current drafts. This is not a finished proposal.",
+      });
+    const user = userEvent.setup();
+    render(<RfpIntake pollDelayMs={20} />);
+    await user.upload(screen.getByLabelText("RFP PDF"), new File(["%PDF"], "request.pdf", { type: "application/pdf" }));
+    await user.click(screen.getByRole("button", { name: "Upload PDF" }));
+    expect(await screen.findByText(/Approval review is starting/)).toBeInTheDocument();
+    expect(await screen.findByText(/Department owners are reviewing/)).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(rfp.getTicket).toHaveBeenCalledTimes(2);
   });
 });

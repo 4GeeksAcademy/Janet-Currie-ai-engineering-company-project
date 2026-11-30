@@ -7,6 +7,23 @@ from fastapi.responses import JSONResponse
 from starlette.datastructures import UploadFile
 
 from app.auth.security import get_current_user
+from app.rfp.approval_schemas import (
+    ApprovalWorkflowAccepted,
+    DecisionAccepted,
+    DecisionRequest,
+    FinalDocumentResponse,
+    WorkflowTraceResponse,
+)
+from app.rfp.approval_service import (
+    ApprovalQueueError,
+    approval_views,
+    current_draft,
+    document_payload,
+    public_error,
+    start_approval,
+    submit_decision,
+    trace_payload,
+)
 from app.rfp.repository import (
     TicketConflict,
     TicketNotFound,
@@ -31,6 +48,7 @@ from app.rfp.schemas import (
 )
 from app.rfp.service import QueuePublishError, accept_pdf, reprocess_ticket
 from app.rfp.storage import UploadRejected, declared_too_large
+from pipelines.rfp_intake.approval_contract import ApprovalError
 from pipelines.rfp_intake.schemas import DEPARTMENTS
 
 router = APIRouter(prefix="/rfp", tags=["rfp"])
@@ -108,11 +126,11 @@ def get_rfp_tickets(
 
 
 @router.get("/tickets/{ticket_id}", response_model=TicketDetail)
-def get_rfp_ticket(ticket_id: str, _user: dict = Depends(get_current_user)) -> TicketDetail:
+def get_rfp_ticket(ticket_id: str, user: dict = Depends(get_current_user)) -> TicketDetail:
     ticket = get_ticket(ticket_id)
     if ticket is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ticket not found")
-    return _detail(ticket)
+    return _detail(ticket, user)
 
 
 @router.post(
@@ -176,6 +194,82 @@ def start_rfp_response(
     return TicketAccepted(**payload)
 
 
+@router.post(
+    "/tickets/{ticket_id}/approval-workflow",
+    response_model=ApprovalWorkflowAccepted,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def start_rfp_approval_route(ticket_id: str, _user: dict = Depends(get_current_user)) -> ApprovalWorkflowAccepted | JSONResponse:
+    if get_ticket(ticket_id) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ticket not found")
+    try:
+        payload = start_approval(ticket_id)
+    except TicketNotFound:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ticket not found") from None
+    except TicketConflict as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=public_error(exc)) from None
+    except ApprovalQueueError as exc:
+        body = ApprovalWorkflowAccepted(
+            ticket_id=exc.ticket_id,
+            status=exc.status,
+            processing_state="failed",
+        )
+        return JSONResponse(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, content=body.model_dump())
+    return ApprovalWorkflowAccepted(**payload)
+
+
+@router.post(
+    "/tickets/{ticket_id}/approvals/{department_id}",
+    response_model=DecisionAccepted,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def submit_rfp_decision(
+    ticket_id: str,
+    department_id: str,
+    body: DecisionRequest,
+    user: dict = Depends(get_current_user),
+) -> DecisionAccepted | JSONResponse:
+    try:
+        payload = submit_decision(ticket_id, department_id, user, body.model_dump())
+    except TicketNotFound:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ticket not found") from None
+    except ApprovalError as exc:
+        code = status.HTTP_403_FORBIDDEN if exc.reason_code == "owner" else status.HTTP_400_BAD_REQUEST
+        if exc.reason_code in {"conflict", "stale_version", "stale_checkpoint", "stale_approval"}:
+            code = status.HTTP_409_CONFLICT
+        raise HTTPException(status_code=code, detail=public_error(exc)) from None
+    except TicketConflict as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=public_error(exc)) from None
+    except ApprovalQueueError as exc:
+        body_out = DecisionAccepted(
+            ticket_id=exc.ticket_id,
+            department_id=department_id,
+            status="waiting_for_approval",
+            processing_state="failed",
+            content_version=body.content_version,
+        )
+        return JSONResponse(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, content=body_out.model_dump(mode="json"))
+    return DecisionAccepted(**payload)
+
+
+@router.get("/tickets/{ticket_id}/workflow-trace", response_model=WorkflowTraceResponse)
+def get_rfp_trace(ticket_id: str, _user: dict = Depends(get_current_user)) -> WorkflowTraceResponse:
+    try:
+        return WorkflowTraceResponse(**trace_payload(ticket_id))
+    except TicketNotFound:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ticket not found") from None
+
+
+@router.get("/tickets/{ticket_id}/final-document", response_model=FinalDocumentResponse)
+def get_rfp_final_document(ticket_id: str, _user: dict = Depends(get_current_user)) -> FinalDocumentResponse:
+    try:
+        return FinalDocumentResponse(**document_payload(ticket_id))
+    except TicketNotFound:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ticket not found") from None
+    except TicketConflict as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=public_error(exc)) from None
+
+
 def _chunks(upload: UploadFile):
     while True:
         chunk = upload.file.read(64 * 1024)
@@ -184,10 +278,10 @@ def _chunks(upload: UploadFile):
         yield chunk
 
 
-_VISIBLE = {"intake_complete", "drafting", "under_evaluation", "needs_human_review"}
+_VISIBLE = {"intake_complete", "drafting", "under_evaluation", "needs_human_review", "waiting_for_approval", "done"}
 
 
-def _detail(ticket) -> TicketDetail:
+def _detail(ticket, user: dict | None = None) -> TicketDetail:
     visible = ticket.status in _VISIBLE
     meta = metadata_for(ticket.ticket_id) if visible else None
     sections = sections_for(ticket.ticket_id) if visible else []
@@ -226,12 +320,14 @@ def _detail(ticket) -> TicketDetail:
                 owner_name=info["owner"],
                 key_aspects=list(section.key_aspects or []),
                 open_questions=list(section.open_questions or []),
-                draft_content=section.draft_content,
+                draft_content=current_draft(ticket.ticket_id, section.department_id, section.draft_content),
                 generation_status=blob.get("generation_status"),
                 generation_attempts=blob.get("attempts_used"),
                 evaluation=blob.get("latest"),
             )
         )
+    actor_id = "" if user is None else str(user.get("id") or "")
+    approvals, eligible, final_meta = approval_views(ticket.ticket_id, actor_id)
     return TicketDetail(
         ticket_id=ticket.ticket_id,
         status=ticket.status,
@@ -243,6 +339,9 @@ def _detail(ticket) -> TicketDetail:
         requires_compliance_review=bool(ticket.requires_compliance_review),
         metadata=metadata,
         departments=departments,
+        approvals=approvals,
+        finalization_eligible=eligible,
+        final_document=final_meta,
         created_at=ticket.created_at,
         updated_at=ticket.updated_at,
     )

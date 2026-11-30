@@ -17,7 +17,9 @@ ACTIVE_PROCESSING = frozenset({"queued", "running", "retrying"})
 
 
 class TicketConflict(RuntimeError):
-    pass
+    def __init__(self, reason_code: str = "conflict") -> None:
+        super().__init__(reason_code)
+        self.reason_code = reason_code
 
 
 class TicketNotFound(RuntimeError):

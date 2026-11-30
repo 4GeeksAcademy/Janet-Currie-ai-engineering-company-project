@@ -94,3 +94,127 @@ class RfpSectionEvaluation(SQLModel, table=True):
     evaluation: dict = Field(sa_column=Column(JSON))
     feedback: str = Field(default="", max_length=2000)
     created_at: datetime = Field(default_factory=utcnow)
+
+
+class RfpApproverAssignment(SQLModel, table=True):
+    """Maps a fixed department to an existing TinyDB user id. No email or password."""
+
+    __tablename__ = "rfp_approver_assignment"
+
+    department_id: str = Field(primary_key=True, max_length=32)
+    expected_user_id: str = Field(max_length=64, index=True)
+    display_name: str = Field(max_length=120)
+    active: bool = Field(default=True)
+    configured_at: datetime = Field(default_factory=utcnow)
+
+
+class RfpContentVersion(SQLModel, table=True):
+    __tablename__ = "rfp_content_version"
+    __table_args__ = (UniqueConstraint("ticket_id", "department_id", "version"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    ticket_id: str = Field(foreign_key="rfp_ticket.ticket_id", index=True)
+    department_id: str = Field(max_length=32)
+    version: int
+    content_hash: str = Field(max_length=64)
+    draft_content: str
+    evaluation: dict = Field(default_factory=dict, sa_column=Column(JSON))
+    clinical_capacity: int | None = None
+    proposed_population: int | None = None
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class RfpDepartmentApproval(SQLModel, table=True):
+    __tablename__ = "rfp_department_approval"
+    __table_args__ = (UniqueConstraint("ticket_id", "department_id"),)
+
+    approval_id: str = Field(primary_key=True, max_length=64)
+    ticket_id: str = Field(foreign_key="rfp_ticket.ticket_id", index=True)
+    department_id: str = Field(max_length=32)
+    expected_approver_user_id: str = Field(max_length=64)
+    expected_approver_name: str = Field(max_length=120)
+    status: str = Field(default="pending", max_length=32)
+    content_version: int = Field(default=1)
+    content_hash: str = Field(default="", max_length=64)
+    checkpoint_thread_id: str = Field(default="", max_length=160)
+    checkpoint_id: str = Field(default="", max_length=80)
+    decision_by_user_id: str | None = Field(default=None, max_length=64)
+    decision_reason_code: str | None = Field(default=None, max_length=64)
+    decision_comment: str | None = Field(default=None, max_length=500)
+    decided_at: datetime | None = None
+    revision_rounds: int = Field(default=0)
+    max_revision_rounds: int = Field(default=2)
+    version: int = Field(default=1)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class RfpApprovalEvent(SQLModel, table=True):
+    __tablename__ = "rfp_approval_event"
+
+    event_id: str = Field(primary_key=True, max_length=64)
+    approval_id: str = Field(max_length=64, index=True)
+    ticket_id: str = Field(max_length=64, index=True)
+    department_id: str = Field(max_length=32)
+    event_type: str = Field(max_length=64)
+    actor_type: str = Field(max_length=16)
+    actor_id: str = Field(default="", max_length=64)
+    reason_code: str | None = Field(default=None, max_length=64)
+    comment: str | None = Field(default=None, max_length=500)
+    content_version: int | None = None
+    content_hash: str | None = Field(default=None, max_length=64)
+    resolution_action: str | None = Field(default=None, max_length=64)
+    proposed_population: int | None = None
+    assumed_capacity: int | None = None
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class RfpArbitrationCase(SQLModel, table=True):
+    __tablename__ = "rfp_arbitration_case"
+
+    case_id: str = Field(primary_key=True, max_length=64)
+    ticket_id: str = Field(max_length=64, index=True)
+    trigger_id: str = Field(max_length=64)
+    affected_departments: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    arbiter_department_id: str = Field(max_length=32)
+    arbiter_user_id: str = Field(default="", max_length=64)
+    status: str = Field(default="open", max_length=32)
+    resolution_action: str | None = Field(default=None, max_length=64)
+    round_number: int = Field(default=0)
+    max_rounds: int = Field(default=2)
+    proposed_population: int | None = None
+    assumed_capacity: int | None = None
+    opened_at: datetime = Field(default_factory=utcnow)
+    resolved_at: datetime | None = None
+
+
+class RfpWorkflowTrace(SQLModel, table=True):
+    __tablename__ = "rfp_workflow_trace"
+
+    event_id: str = Field(primary_key=True, max_length=64)
+    ticket_id: str = Field(max_length=64, index=True)
+    run_id: str = Field(max_length=64, index=True)
+    thread_id: str = Field(default="", max_length=160)
+    checkpoint_id: str = Field(default="", max_length=80)
+    sequence: int
+    node_name: str = Field(max_length=64)
+    actor_type: str = Field(max_length=16)
+    actor_id: str = Field(default="", max_length=64)
+    department_id: str | None = Field(default=None, max_length=32)
+    input_refs: dict = Field(default_factory=dict, sa_column=Column(JSON))
+    output_refs: dict = Field(default_factory=dict, sa_column=Column(JSON))
+    status: str = Field(max_length=32)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class RfpFinalDocument(SQLModel, table=True):
+    __tablename__ = "rfp_final_document"
+
+    final_document_id: str = Field(primary_key=True, max_length=64)
+    ticket_id: str = Field(foreign_key="rfp_ticket.ticket_id", unique=True, index=True)
+    sections: list[dict] = Field(default_factory=list, sa_column=Column(JSON))
+    currency: str = Field(max_length=8)
+    rendered_markdown: str
+    content_hash: str = Field(max_length=64)
+    generated_at: datetime = Field(default_factory=utcnow)
+    created_by: str = Field(default="rfp_approval_workflow", max_length=64)

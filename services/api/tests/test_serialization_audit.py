@@ -60,6 +60,10 @@ JSON_ROUTES: dict[tuple[str, str], str] = {
     ("GET", "/rfp/tickets/{ticket_id}"): "TicketDetail",
     ("POST", "/rfp/tickets/{ticket_id}/reprocess"): "TicketAccepted",
     ("POST", "/rfp/tickets/{ticket_id}/response-generation"): "TicketAccepted",
+    ("POST", "/rfp/tickets/{ticket_id}/approval-workflow"): "ApprovalWorkflowAccepted",
+    ("POST", "/rfp/tickets/{ticket_id}/approvals/{department_id}"): "DecisionAccepted",
+    ("GET", "/rfp/tickets/{ticket_id}/workflow-trace"): "WorkflowTraceResponse",
+    ("GET", "/rfp/tickets/{ticket_id}/final-document"): "FinalDocumentResponse",
 }
 
 SPECIAL_ROUTES: dict[tuple[str, str], str] = {

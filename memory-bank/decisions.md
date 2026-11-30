@@ -166,6 +166,12 @@ Standing decisions that still constrain work. Completed-iteration snapshots: [`a
 | Each department gets three generation attempts | Attempt 1 is the first draft. Attempts 2 and 3 use the previous safe feedback. There is no fourth generation |
 | Part 2 does not retrieve from Qdrant | The indexed corpus is clinic policy, not proposal or BAA language |
 | Part 2 starts only from an explicit route | Intake does not enqueue generation |
+| Part 3 versions live in new tables | `init_db()` cannot add columns, and Part 2 attempt rows stay capped at three |
+| Part 3 revisions call `generate_section` and the evaluators for one department | `persist_response()` would move the ticket back to a Part 2 status |
+| RFP approval checkpoints use a separate SQLite file | The installed saver is `SqliteSaver`. API and worker already share `services/api/data`. The agent checkpoint file stays separate |
+| Capacity comparison uses Part 3 case integers | Part 2 stores `covered_population` only. Tom's choice does not rewrite that metadata field |
+| Approver identity is `str(TinyDB user id)` | Profile name and the `admin` or `manager` role do not grant a department decision |
+| A capacity action revises the named other department | `add_capacity_assumption` revises Clinical and `reduce_proposed_population` revises Revenue. An approved sibling touched by the new conflict is reopened |
 
 ## Rejected (for now)
 

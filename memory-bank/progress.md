@@ -2,7 +2,7 @@
 
 ## Current state
 
-Working branch is `milestone-9`. Milestone 9 Part 2 (proposal drafts and evaluation) is the active build on top of the shipped Part 1 intake. Part 3 is not started. Live model drafts stay unverified until `LLM_API_KEY`, `LLM_BASE_URL`, and `GENERATION_MODEL_ID` are set.
+Working branch is `milestone-9`. Milestone 9 Part 3 is implemented on the existing RFP ticket and is not committed. Live model drafts stay unverified until `LLM_API_KEY`, `LLM_BASE_URL`, and `GENERATION_MODEL_ID` are set.
 
 ## Completed (standing)
 
@@ -10,6 +10,9 @@ Working branch is `milestone-9`. Milestone 9 Part 2 (proposal drafts and evaluat
 
 ## Completed (this iteration)
 
+- Added Part 3 approval on the existing ticket. New tables are created by `init_db()`. Part 1 and Part 2 columns stay unchanged.
+- Each department has its own checkpoint thread. Owners approve, reject, or request changes. A capacity action can revise the other named department and reopen an approval that the new conflict affects.
+- The final Markdown document is stored once. The ticket becomes `done` in that same write. `/backoffice/rfp` shows the owner cards and the document action.
 - Added proposal drafting on the existing RFP ticket. `POST /rfp/tickets/{ticket_id}/response-generation` claims `drafting` / `queued` and the worker receives only `ticket_id`.
 - Added the response graph beside the intake package. It drafts Revenue, Clinical, and Compliance, evaluates readability, relevance, and compliance, and revises a failing section up to 3 times.
 - Stored attempt history in `rfp_section_evaluation`. Latest safe drafts stay in the reserved section columns. A PHI candidate is replaced by the fixed withheld sentence.
@@ -43,6 +46,12 @@ Working branch is `milestone-9`. Milestone 9 Part 2 (proposal drafts and evaluat
 
 ## Validation results
 
+- From `services/api`: `uv run pytest ../../tests/pipelines/rfp_intake -q --tb=line` passed: 54 passed in 5.21s.
+- From `services/api`: `uv run pytest tests/test_rfp_approval.py tests/test_serialization_audit.py -q --tb=line` passed: 14 passed in 59.03s. An earlier run of the approval tests plus `tests/test_rfp_response.py` and `tests/test_rfp_persistence.py` passed: 21 passed in 71.83s, before the capacity-reopen change. The final-document test passed again after that change.
+- `npm test -w uis/web -- --watchAll=false src/lib/__tests__/rfp.test.ts src/components/__tests__/RfpIntake.test.tsx` passed: 17 passed.
+- `npm run typecheck` completed with no errors for `uis/website` and `uis/web`.
+- `LLM_API_KEY`, `LLM_BASE_URL`, and `GENERATION_MODEL_ID` are unset. Live Meridian, Thames, and MedFlow were not run.
+- Browser: the staff app was started on port 3001. Unsigned `/backoffice/rfp` first showed the existing connection error while the API was down, then redirected to `/login` after the API health check returned 200. Redis is not installed here, so a signed-in start, decision, and final document were not exercised in the browser. Jest covers those controls.
 - From `services/api`: `uv run pytest ../../tests/pipelines/rfp_intake tests/test_rfp_api.py tests/test_rfp_persistence.py tests/test_rfp_task.py tests/test_rfp_response.py tests/test_serialization_audit.py -q --tb=line` passed: 55 passed.
 - From `services/api`: `uv run pytest -q --tb=line` passed: 281 passed, 1 skipped, 1 existing deprecation warning, in 244.41s. This suite does not collect `tests/pipelines/rfp_intake`.
 - `npm test -w uis/web -- --watchAll=false src/lib/__tests__/rfp.test.ts src/components/__tests__/RfpIntake.test.tsx`: 11 passed. One earlier run of the same command timed out on the existing upload test while the API suite was running; the rerun passed.
@@ -89,7 +98,7 @@ No 4Geeks model ids or API key are in the local env files. Live model answers, i
 
 ## Next steps
 
-1. When the model settings exist, run Meridian, Thames, and MedFlow through Part 2 and record the drafts separately from the deterministic tests.
+1. When the model settings and Redis are available, run a signed-in Meridian approval in the browser and record the live Meridian, Thames, and MedFlow results separately from the deterministic tests.
 2. Knowledge-helper live scoring stays separate.
 3. Do not commit or push until asked.
 

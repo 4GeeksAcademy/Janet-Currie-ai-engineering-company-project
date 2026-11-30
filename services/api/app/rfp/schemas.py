@@ -6,6 +6,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
+from app.rfp.approval_schemas import ApprovalView, FinalDocumentMeta
+
 
 class TicketAccepted(BaseModel):
     ticket_id: str
@@ -82,6 +84,9 @@ class TicketDetail(BaseModel):
     requires_compliance_review: bool
     metadata: MetadataView | None = None
     departments: list[DepartmentView] = Field(default_factory=list)
+    approvals: list[ApprovalView] = Field(default_factory=list)
+    finalization_eligible: bool = False
+    final_document: FinalDocumentMeta | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -100,6 +105,8 @@ SAFE_MESSAGES = {
     "part2_ready": "Automated pre-review is complete. This is not a human approval.",
     "needs_human_review": "At least one section needs human review. This is not an approval.",
     "response_failed": "Drafting did not finish. You can try generation again.",
+    "waiting_for_approval": "Department owners are reviewing the current drafts. This is not a finished proposal.",
+    "done": "The proposal document is ready for staff to read. It is not a signed contract.",
 }
 
 

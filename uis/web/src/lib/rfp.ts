@@ -66,13 +66,79 @@ export type TicketDetail = {
     };
   } | null;
   departments: DepartmentView[];
+  approvals?: ApprovalView[];
+  finalization_eligible?: boolean;
+  final_document?: FinalDocumentMeta | null;
 };
+
+export type ApprovalView = {
+  department_id: string;
+  status: string;
+  owner_name: string;
+  content_version: number | null;
+  revision_rounds: number;
+  can_decide: boolean;
+  allowed_decisions: string[];
+  hard_blocked: boolean;
+  evaluation_summary: {
+    overall_pass?: boolean;
+    hard_blockers?: string[];
+    disposition?: string;
+  };
+  conflicts: ConflictView[];
+};
+
+export type ConflictView = {
+  trigger_id: string;
+  arbiter_name: string;
+  arbiter_department_id: string;
+  affected_departments: string[];
+  allowed_actions: string[];
+  round_number: number;
+  status: string;
+  can_resolve: boolean;
+};
+
+export type FinalDocumentMeta = {
+  final_document_id: string;
+  currency: string;
+  generated_at: string;
+  available: boolean;
+};
+
+export type DecisionBody = {
+  decision: "approve" | "reject" | "request_changes";
+  content_version: number;
+  reason_code?: string;
+  comment?: string;
+  resolution_action?: string;
+  proposed_population?: number;
+  assumed_capacity?: number;
+};
+
+export const DECISION_REASONS = [
+  ["commercial_terms", "Commercial terms"],
+  ["currency_or_pricing", "Currency or pricing"],
+  ["clinical_scope", "Clinical scope"],
+  ["capacity_needs_revision", "Capacity needs revision"],
+  ["privacy_or_agreement", "Privacy or agreement"],
+  ["other_safe_change", "Other safe change"],
+  ["reject_current_version", "Reject current version"],
+] as const;
 
 export function isTerminal(ticket: {
   status: string;
   processing_state: string;
   part2_ready?: boolean;
 }): boolean {
+  if (
+    ticket.processing_state === "queued" ||
+    ticket.processing_state === "running" ||
+    ticket.processing_state === "retrying"
+  ) {
+    return false;
+  }
+  if (ticket.status === "done" || ticket.status === "waiting_for_approval") return true;
   if (ticket.part2_ready) return true;
   if (
     ticket.status === "intake_complete" ||
@@ -133,6 +199,52 @@ export async function startGeneration(ticketId: string): Promise<TicketAccepted>
     await parseError(response);
   }
   return readJson<TicketAccepted>(response);
+}
+
+export async function startApproval(ticketId: string): Promise<TicketAccepted> {
+  const response = await apiFetch(`/rfp/tickets/${encodeURIComponent(ticketId)}/approval-workflow`, {
+    method: "POST",
+  });
+  if (response.status === 503) {
+    const accepted = await readJson<TicketAccepted>(response);
+    if (accepted.ticket_id) return accepted;
+  }
+  if (!response.ok) {
+    await parseError(response);
+  }
+  return readJson<TicketAccepted>(response);
+}
+
+export async function submitDecision(
+  ticketId: string,
+  departmentId: string,
+  body: DecisionBody,
+): Promise<TicketAccepted & { department_id: string; content_version: number }> {
+  const response = await apiFetch(
+    `/rfp/tickets/${encodeURIComponent(ticketId)}/approvals/${encodeURIComponent(departmentId)}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    },
+  );
+  if (!response.ok) {
+    await parseError(response);
+  }
+  return readJson(response);
+}
+
+export async function getFinalDocument(ticketId: string): Promise<{
+  ticket_id: string;
+  rendered_markdown: string;
+  currency: string;
+  content_hash: string;
+}> {
+  const response = await apiFetch(`/rfp/tickets/${encodeURIComponent(ticketId)}/final-document`);
+  if (!response.ok) {
+    await parseError(response);
+  }
+  return readJson(response);
 }
 
 export async function reprocessTicket(ticketId: string): Promise<TicketAccepted> {
