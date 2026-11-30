@@ -2,7 +2,7 @@
 
 ## Goal
 
-Milestone 9 Part 2: turn a completed Part 1 intake into three provisional proposal sections, evaluate them, and revise only the sections that fail. Part 3 approval, arbitration, and final documents stay out of scope. Contract: [`milestone-9-part-2-context.md`](../milestone-9-part-2-context.md). Part 1 remains archived at [`archive/2026-11-27-milestone-9-part-1/milestone-9-part-1-context.md`](archive/2026-11-27-milestone-9-part-1/milestone-9-part-1-context.md).
+Milestone 9 Part 2: turn a completed Part 1 intake into three provisional proposal sections, evaluate them, and revise only the sections that fail. Part 3 approval, arbitration, and final documents stay out of scope. The contract is archived at [`archive/2026-11-30-milestone-9-part-2/milestone-9-part-2-context.md`](archive/2026-11-30-milestone-9-part-2/milestone-9-part-2-context.md). Part 1 remains archived at [`archive/2026-11-27-milestone-9-part-1/milestone-9-part-1-context.md`](archive/2026-11-27-milestone-9-part-1/milestone-9-part-1-context.md).
 
 ## Scope (this iteration)
 
@@ -40,7 +40,7 @@ HealthCore: 12 outpatient clinics (US + UK), ~200 staff, ~$28M revenue.
 
 Staff UI is `uis/web` (port 3001), not `uis/backoffice`. FastAPI lives at `services/api`. Browser API calls use `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`.
 
-Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai-frontend/` through `archive/2026-11-27-milestone-9-part-1/`.
+Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai-frontend/` through `archive/2026-11-30-milestone-9-part-2/`.
 
 ## Relevant files
 
@@ -53,7 +53,7 @@ Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai
 | `archive/2026-11-18-agent-gaurdrails/agent-gaurdrails-context.md` | Archived harness handoff |
 | `services/api/app/agent/` | Support agent, harness, privacy gate, and memory store. Do not add RFP nodes |
 | `uis/web/src/components/KnowledgeAssistant.tsx` | Staff entry for the compliance agent |
-| `milestone-9-part-2-context.md` | Part 2 implementation contract |
+| `archive/2026-11-30-milestone-9-part-2/milestone-9-part-2-context.md` | Archived Part 2 contract |
 | `archive/2026-11-27-milestone-9-part-1/milestone-9-part-1-context.md` | Archived Part 1 contract |
 | `data/pipelines/rfp_intake/` | Intake graph and Part 2 response graph |
 | `services/api/app/rfp/` | Ticket persistence and upload orchestration |

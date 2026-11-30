@@ -20,6 +20,7 @@ Working branch is `milestone-9`. Milestone 9 Part 2 (proposal drafts and evaluat
 - A broker failure returns HTTP 503 with the same ticket. The page keeps that ticket visible and shows the fixed retry message.
 - Pinned `markitdown==0.0.1a3` in the API requirements. Readability stays local because `textstat` shadowed the API tests.
 - Archived the contract at `memory-bank/archive/2026-11-27-milestone-9-part-1/milestone-9-part-1-context.md`.
+- Archived the Part 2 contract at `memory-bank/archive/2026-11-30-milestone-9-part-2/milestone-9-part-2-context.md`.
 
 ## Earlier iterations still in force
 
@@ -110,4 +111,4 @@ python3 data/pipelines/pipeline.py
 docker compose up --build
 ```
 
-Last updated: 2026-11-28
+Last updated: 2026-11-30
