@@ -2,7 +2,7 @@
 
 ## Goal
 
-Milestone 10 Part 2: live Compliance chat on the existing `/knowledge` page. Staff see model deltas, can redirect a reply, and restore the same session. The contract is [`milestone-10-part-2-context.md`](../milestone-10-part-2-context.md). Part 1 SSE stays as shipped.
+Milestone 10 Part 2 is archived at [`archive/2026-12-02-milestone-10-part-2/milestone-10-part-2-context.md`](archive/2026-12-02-milestone-10-part-2/milestone-10-part-2-context.md). The next brief is the empty [`OWASP1-context.md`](../OWASP1-context.md).
 
 ## Scope (this iteration)
 
@@ -48,7 +48,7 @@ HealthCore: 12 outpatient clinics (US + UK), ~200 staff, ~$28M revenue.
 
 Staff UI is `uis/web` (port 3001), not `uis/backoffice`. FastAPI lives at `services/api`. Browser API calls use `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`.
 
-Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai-frontend/` through `archive/2026-12-02-milestone-10-part-1/`.
+Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai-frontend/` through `archive/2026-12-02-milestone-10-part-2/`.
 
 ## Relevant files
 
@@ -68,7 +68,8 @@ Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai
 | `uis/web/src/app/(protected)/backoffice/rfp/page.tsx` | Staff RFP page, including Part 3 approval |
 | `archive/2026-12-02-milestone-9-part-3/milestone-9-part-3-context.md` | Archived Part 3 contract |
 | `archive/2026-12-02-milestone-10-part-1/milestone-10-part-1-context.md` | Archived Part 1 SSE contract |
-| `milestone-10-part-2-context.md` | Part 2 WebSocket chat contract |
+| `archive/2026-12-02-milestone-10-part-2/milestone-10-part-2-context.md` | Archived Part 2 WebSocket contract |
+| `OWASP1-context.md` | Empty context file for the next iteration |
 | `services/api/app/agent/chat/` | Session transcript, release holdback, and socket coordinator |
 | `docs/milestone-10/part-2/websocket-chat-design.md` | WebSocket design answers |
 | `services/api/app/notifications/` | Arrival journal, DTO, and stream |

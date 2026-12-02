@@ -2,7 +2,7 @@
 
 ## Current state
 
-Working branch is `milestone-10`. Milestone 10 Part 2 streams the existing Compliance assistant on `/knowledge` over an authenticated WebSocket. Part 1 SSE stays. Live model streams stay unverified until `LLM_API_KEY`, `LLM_BASE_URL`, and `GENERATION_MODEL_ID` are set.
+Working branch is `OWASP`. The Part 2 contract is archived, and `OWASP1-context.md` is empty. Live model streams stay unverified until `LLM_API_KEY`, `LLM_BASE_URL`, and `GENERATION_MODEL_ID` are set.
 
 ## Completed (standing)
 
@@ -33,6 +33,7 @@ Working branch is `milestone-10`. Milestone 10 Part 2 streams the existing Compl
 - Archived the Part 2 contract at `memory-bank/archive/2026-11-30-milestone-9-part-2/milestone-9-part-2-context.md`.
 - Archived the Part 3 contract at `memory-bank/archive/2026-12-02-milestone-9-part-3/milestone-9-part-3-context.md`.
 - Archived the Part 1 SSE contract at `memory-bank/archive/2026-12-02-milestone-10-part-1/milestone-10-part-1-context.md`.
+- Archived the Part 2 WebSocket contract at `memory-bank/archive/2026-12-02-milestone-10-part-2/milestone-10-part-2-context.md`.
 
 ## Earlier iterations still in force
 
@@ -140,4 +141,4 @@ python3 data/pipelines/pipeline.py
 docker compose up --build
 ```
 
-Last updated: 2026-12-02. Part 2 chat is implemented and the deterministic checks above passed. Live model streaming was not run.
+Last updated: 2026-12-02. The Part 2 contract is archived and `OWASP1-context.md` is empty.
