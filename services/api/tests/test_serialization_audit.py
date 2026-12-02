@@ -69,6 +69,7 @@ JSON_ROUTES: dict[tuple[str, str], str] = {
 SPECIAL_ROUTES: dict[tuple[str, str], str] = {
     ("DELETE", "/users/{user_id}"): "204",
     ("GET", "/api/incidents/results/export"): "csv",
+    ("GET", "/notifications/stream"): "sse",
 }
 
 SECRET_KEYS = {"password", "hashed_password", "jti"}

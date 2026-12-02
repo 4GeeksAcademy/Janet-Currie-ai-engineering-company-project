@@ -2,13 +2,21 @@
 
 ## Goal
 
-Milestone 9 Part 3: named department owners approve the current Part 2 drafts, conflicts follow the fixed arbiters, and one final proposal is stored on the same ticket. The contract is archived at [`archive/2026-12-02-milestone-9-part-3/milestone-9-part-3-context.md`](archive/2026-12-02-milestone-9-part-3/milestone-9-part-3-context.md). Parts 1 and 2 stay archived. The next brief is the empty [`milestone-10-part-1-context.md`](../milestone-10-part-1-context.md).
+Milestone 10 Part 1: push one `rfp_ticket_created` notice to the existing RFP dashboard over authenticated Server-Sent Events. Contract: [`milestone-10-part-1-context.md`](../milestone-10-part-1-context.md). Milestone 9 stays in place. Part 3 is archived at [`archive/2026-12-02-milestone-9-part-3/milestone-9-part-3-context.md`](archive/2026-12-02-milestone-9-part-3/milestone-9-part-3-context.md).
 
 ## Scope (this iteration)
 
-- Start from a Part 2-ready ticket. Readiness stays the existing status plus `processing_state == "succeeded"`. New Part 3 rows live in new tables created by `init_db()`.
-- Three interruptible approval branches use a dedicated SQLite checkpointer. Revisions call the existing single-section generator and evaluators. The Part 2 draft column and attempt history stay the Part 2 record.
-- The same `/backoffice/rfp` page shows owner decisions, arbitration, and the final document.
+- Emit after `persist_completion` returns. The event payload status is the literal `analyzing`. The ticket row keeps its real status.
+- `GET /notifications/stream` uses the existing staff JWT. A small journal in the RFP database fans the arrival out to each signed-in viewer.
+- The existing `/backoffice/rfp` page shows a “New RFP — needs processing” notice and reconnects after a drop. Detail polling stays.
+
+## Verified integration seams
+
+- Provisional row: `create_ticket` sets `analyzing` and leaves `rfp_id` empty.
+- Acceptance: `complete_intake` assigns `rfp_id`, safe metadata, and `intake_complete` in one commit. There is no committed accepted row that is still `analyzing`.
+- Writer: `run_rfp_intake` calls `persist_completion` only when intake outcome is `intake_complete`. Discard, PHI block, and failure do not.
+- Dashboard: `uis/web/src/components/rfp/RfpIntake.tsx` on `/backoffice/rfp`. The list request uses the default 20-row page. Opening a ticket calls `setActiveId`.
+- Authorization: `get_current_user`. List and detail are not filtered by owner. Any active staff user can read every ticket.
 
 ## Scope (standing)
 
@@ -58,4 +66,6 @@ Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai
 | `services/api/app/rfp/` | Ticket persistence and upload orchestration |
 | `uis/web/src/app/(protected)/backoffice/rfp/page.tsx` | Staff RFP page, including Part 3 approval |
 | `archive/2026-12-02-milestone-9-part-3/milestone-9-part-3-context.md` | Archived Part 3 contract |
-| `milestone-10-part-1-context.md` | Empty context file for the next iteration |
+| `milestone-10-part-1-context.md` | Part 1 SSE arrival contract |
+| `services/api/app/notifications/` | Arrival journal, DTO, and stream |
+| `docs/milestone-10/part-1/sse-design.md` | SSE design answers |

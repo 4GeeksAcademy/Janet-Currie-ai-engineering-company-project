@@ -1,5 +1,20 @@
 # Spec — Active iteration
 
+## Milestone 10 Part 1 requirements
+
+1. A valid RFP produces one durable `rfp_ticket_created` event after acceptance. The payload status is `analyzing`. Provisional uploads, discarded uploads, PHI blocks, failures, and a second completion do not emit another arrival.
+2. `GET /notifications/stream` requires the existing bearer token. Missing, invalid, expired, reset, and inactive-user tokens receive the existing auth error and no event bytes.
+3. Frames are `text/event-stream`, with a cursor id, the event name, allowlisted JSON, and a blank line. Heartbeats are comments. `stream_ready` carries the baseline cursor and is not an arrival.
+4. Each viewer has its own cursor. Reconnect replays missed arrivals. A cursor that cannot be recovered returns HTTP 409 `cursor_expired`, and the page then pages the ticket list.
+5. The RFP page updates locally from the stream. An old arrival does not replace a newer ticket status. The same ticket is not shown twice.
+6. The stream does not call a model or agent. Payloads and logs stay on the allowlist.
+
+## Milestone 10 Part 1 acceptance
+
+- [x] Journal, stream, reconnect, and the dashboard notice follow the requirements above.
+- [x] Focused API and UI tests pass without a live model, Redis, or Postgres.
+- [ ] A two-browser manual check and a live PDF upload were not run. The design note records that limit.
+
 ## Milestone 9 Part 3 requirements
 
 1. A signed-in user starts approval only for a Part 2-ready ticket. The request returns `202` and does not wait for a person.

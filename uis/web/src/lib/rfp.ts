@@ -170,13 +170,28 @@ export async function uploadRfp(file: File): Promise<TicketAccepted> {
   return readJson<TicketAccepted>(response);
 }
 
-export async function listTickets(): Promise<TicketSummary[]> {
-  const response = await apiFetch("/rfp/tickets");
+export async function listTicketsPage(limit = 20, offset = 0): Promise<TicketSummary[]> {
+  const response = await apiFetch(`/rfp/tickets?limit=${limit}&offset=${offset}`);
   if (!response.ok) {
     await parseError(response);
   }
   const payload = await readJson<{ items: TicketSummary[] }>(response);
   return payload.items;
+}
+
+export async function listTickets(): Promise<TicketSummary[]> {
+  return listTicketsPage();
+}
+
+export async function listAllTickets(pageSize = 100): Promise<TicketSummary[]> {
+  const items: TicketSummary[] = [];
+  const pageCap = 50;
+  for (let page = 0; page < pageCap; page += 1) {
+    const batch = await listTicketsPage(pageSize, items.length);
+    items.push(...batch);
+    if (batch.length < pageSize) return items;
+  }
+  return items;
 }
 
 export async function getTicket(ticketId: string): Promise<TicketDetail> {

@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RfpIntake } from "@/components/rfp/RfpIntake";
-import { ApiHttpError } from "@/lib/apiClient";
+import { ApiHttpError, clearAccessToken } from "@/lib/apiClient";
 import type { TicketDetail } from "@/lib/rfp";
 
 jest.mock("@/lib/rfp", () => {
@@ -89,6 +89,7 @@ function completed(): TicketDetail {
 }
 
 beforeEach(() => {
+  clearAccessToken();
   rfp.uploadRfp.mockReset();
   rfp.getTicket.mockReset();
   rfp.listTickets.mockReset();

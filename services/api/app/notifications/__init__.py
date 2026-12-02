@@ -1,0 +1,1 @@
+"""Authenticated RFP arrival notifications."""

@@ -1,7 +1,16 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { toUserMessage } from "@/lib/apiClient";
+import { getAccessToken, toUserMessage } from "@/lib/apiClient";
+import {
+  applyArrival,
+  connectRfpStream,
+  mergeTicketLists,
+  rememberNotice,
+  type ArrivalNotice,
+  type ConnectionState,
+  type StreamHandlers,
+} from "@/lib/rfpEvents";
 import {
   ApprovalView,
   DECISION_REASONS,
@@ -22,9 +31,12 @@ import {
   uploadRfp,
 } from "@/lib/rfp";
 
-type Props = { pollDelayMs?: number };
+type Props = {
+  pollDelayMs?: number;
+  arrivalConnect?: (handlers: StreamHandlers, signal: AbortSignal) => Promise<void>;
+};
 
-export function RfpIntake({ pollDelayMs = 1000 }: Props) {
+export function RfpIntake({ pollDelayMs = 1000, arrivalConnect = connectRfpStream }: Props) {
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,13 +47,15 @@ export function RfpIntake({ pollDelayMs = 1000 }: Props) {
   const [generating, setGenerating] = useState(false);
   const [documentText, setDocumentText] = useState<string | null>(null);
   const [decidingId, setDecidingId] = useState<string | null>(null);
+  const [notices, setNotices] = useState<ArrivalNotice[]>([]);
+  const [streamState, setStreamState] = useState<ConnectionState | null>(null);
   const busy = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
     listTickets()
       .then((items) => {
-        if (!cancelled) setTickets(items);
+        if (!cancelled) setTickets((current) => mergeTicketLists(current, items));
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(toUserMessage(err));
@@ -50,6 +64,27 @@ export function RfpIntake({ pollDelayMs = 1000 }: Props) {
       cancelled = true;
     };
   }, [pollToken]);
+
+  useEffect(() => {
+    if (!getAccessToken()) return;
+    const controller = new AbortController();
+    void arrivalConnect(
+      {
+        onState: (state) => {
+          if (!controller.signal.aborted) setStreamState(state);
+        },
+        onArrival: (arrival) => {
+          setNotices((current) => rememberNotice(current, arrival));
+          setTickets((current) => applyArrival(current, arrival));
+        },
+        onReconcile: (items) => {
+          setTickets((current) => mergeTicketLists(current, items));
+        },
+      },
+      controller.signal,
+    );
+    return () => controller.abort();
+  }, [arrivalConnect]);
 
   useEffect(() => {
     if (!activeId) return;
@@ -260,6 +295,28 @@ export function RfpIntake({ pollDelayMs = 1000 }: Props) {
         </button>
       </form>
 
+      {streamState ? (
+        <div aria-live="polite" className="space-y-3">
+          <p className="text-sm text-slate-700">{streamLabel(streamState)}</p>
+          {notices.map((notice) => (
+            <div key={notice.ticket_id} className="rounded-xl border border-blue-200 bg-blue-50 p-4">
+              <p className="text-sm font-semibold text-blue-900">New RFP — needs processing</p>
+              <p className="mt-1 text-sm text-slate-800">{notice.client_name || notice.ticket_id}</p>
+              <button
+                type="button"
+                className="mt-2 text-sm font-semibold text-blue-700 underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                onClick={() => {
+                  setActiveId(notice.ticket_id);
+                  setPollToken((value) => value + 1);
+                }}
+              >
+                Open {notice.ticket_id}
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
       {error ? (
         <p role="alert" className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
           {error}
@@ -306,6 +363,13 @@ export function RfpIntake({ pollDelayMs = 1000 }: Props) {
       </div>
     </section>
   );
+}
+
+function streamLabel(state: ConnectionState): string {
+  if (state === "connecting") return "Connecting to RFP arrivals";
+  if (state === "live") return "RFP arrivals are live";
+  if (state === "reconnecting") return "Reconnecting to RFP arrivals";
+  return "RFP arrivals are unavailable";
 }
 
 function TicketPanel({

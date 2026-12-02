@@ -172,6 +172,17 @@ Standing decisions that still constrain work. Completed-iteration snapshots: [`a
 | Capacity comparison uses Part 3 case integers | Part 2 stores `covered_population` only. Tom's choice does not rewrite that metadata field |
 | Approver identity is `str(TinyDB user id)` | Profile name and the `admin` or `manager` role do not grant a department decision |
 | A capacity action revises the named other department | `add_capacity_assumption` revises Clinical and `reduce_proposed_population` revises Revenue. An approved sibling touched by the new conflict is reopened |
+| RFP arrival is a new `rfp_arrival_event` row written after `persist_completion` | Acceptance and `intake_complete` share one commit, so the ticket never stays `analyzing` after it is valid. The event freezes `status: "analyzing"` and the ticket row keeps its real status |
+| One arrival per ticket | Unique `(event_kind, ticket_id)`. A retry or a second completion does not emit again. The first successful completion is the arrival, including a discard that later becomes valid |
+| Missed journal inserts are backfilled when a stream connects | The worker can stop between the intake commit and the insert. Backfill writes one row for each ticket that already has an `rfp_id` |
+| Arrival delivery reads the journal; it does not use Redis or an in-process queue | API and worker share the RFP database. Each connection polls committed rows about every 1 second and keeps its own cursor |
+| Replay looks 32 ids behind the cursor | A single-row commit can still become visible out of id order. The overlap plus `ticket_id` dedupe covers that window. Older than the overlap is the documented limit |
+| Demo journal rows are kept | There is no expiry job. A missing `Last-Event-ID` starts at the current head. A non-numeric cursor is HTTP 422. A cursor past the head is HTTP 409 `cursor_expired` |
+| The stream uses the same staff JWT as ticket reads | Any active signed-in user can see every ticket. The stream does not add a per-ticket rule. Tokens stay in the `Authorization` header |
+| The arrival client is a separate `fetch` stream | `apiFetch` times out at 15 seconds and reads JSON. Detail polling stays |
+| The stream is a `SPECIAL_ROUTES` entry | It is not a JSON body, so it is not added to `JSON_ROUTES` |
+| Request timing does not wrap `/notifications/stream` | `BaseHTTPMiddleware` held the SSE body. Other routes still log timing through a pure ASGI middleware |
+| The notice opens a ticket with `setActiveId` | The page has no per-ticket URL |
 
 ## Rejected (for now)
 
@@ -218,6 +229,10 @@ Standing decisions that still constrain work. Completed-iteration snapshots: [`a
 | Reusing `validate_memory_text` as the RFP gate | Its clinical patterns reject institutional service requests | Never for RFP intake |
 | Alembic for the RFP tables | This repo creates SQLModel tables in `init_db()` | If a later ticket owns migrations |
 | A second queue framework for RFP intake | Celery and Redis already run the worker | Never for Part 1 |
+| Emit `rfp_ticket_created` when the upload row is `analyzing` | That row exists before classification. Invalid and PHI-blocked uploads would notify | Never for this arrival |
+| Hold the ticket at `analyzing` after acceptance | Would change the Milestone 9 status other screens already use | Never for this arrival |
+| Redis or an in-memory queue for arrivals | Redis is the Celery broker. An in-process queue does not cross the API and worker processes | If a later ticket replaces the journal |
+| `EventSource` for the dashboard | It cannot send the bearer header | Never while auth stays in `Authorization` |
 
 ## Still provisional
 

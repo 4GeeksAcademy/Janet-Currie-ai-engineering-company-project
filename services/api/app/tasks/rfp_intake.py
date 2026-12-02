@@ -31,6 +31,7 @@ from app.tasks.pipeline_run import PermanentTaskError, retry_countdown
 from app.tasks.store import record_exhausted_failure
 from pipelines.rfp_intake.conversion import ConversionError
 from pipelines.rfp_intake.llm import ModelCallError
+from app.notifications.stream import remember_pending
 from pipelines.rfp_intake.service import run_intake
 
 logger = logging.getLogger("healthcore.rfp")
@@ -77,6 +78,7 @@ def run_rfp_intake(self, ticket_id: str) -> dict[str, Any]:
     if ticket is None:
         raise PermanentTaskError("missing_ticket")
     if ticket.status == "intake_complete":
+        remember_pending(ticket_id)
         return {"ticket_id": ticket_id, "status": "intake_complete"}
     mark_running(ticket_id)
     try:
@@ -106,6 +108,7 @@ def run_rfp_intake(self, ticket_id: str) -> dict[str, Any]:
                 handoff=handoff,
                 confidence=confidence,
             )
+            remember_pending(ticket_id)
             logger.info("rfp_intake_complete ticket_id=%s", ticket_id)
             return {"ticket_id": ticket_id, "status": "intake_complete"}
         _fail(ticket_id, result.reason_code or "processing_failed")

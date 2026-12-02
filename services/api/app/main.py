@@ -43,6 +43,7 @@ from app.routers import (  # noqa: E402
     incidents,
     inventory,
     knowledge,
+    notifications,
     profiles,
     reporting,
     rfp,
@@ -109,6 +110,7 @@ app.include_router(rfp.router)
 app.include_router(tasks.router)
 app.include_router(knowledge.router)
 app.include_router(agent.router)
+app.include_router(notifications.router)
 
 
 @app.exception_handler(RequestValidationError)

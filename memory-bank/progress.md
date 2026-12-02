@@ -2,7 +2,7 @@
 
 ## Current state
 
-Working branch is `milestone-10`. Milestone 9 Part 3 is implemented on the existing RFP ticket. The Part 3 contract is archived, and `milestone-10-part-1-context.md` is empty. Live model drafts stay unverified until `LLM_API_KEY`, `LLM_BASE_URL`, and `GENERATION_MODEL_ID` are set.
+Working branch is `milestone-10`. Milestone 10 Part 1 streams one `rfp_ticket_created` notice to `/backoffice/rfp` after a valid RFP is accepted. Live model drafts stay unverified until `LLM_API_KEY`, `LLM_BASE_URL`, and `GENERATION_MODEL_ID` are set. The two-browser manual check was not run.
 
 ## Completed (standing)
 
@@ -10,6 +10,9 @@ Working branch is `milestone-10`. Milestone 9 Part 3 is implemented on the exist
 
 ## Completed (this iteration)
 
+- Added `rfp_arrival_event` and `GET /notifications/stream`. The worker records one arrival after `persist_completion`. The payload status stays `analyzing` while the ticket keeps its real status.
+- The RFP page opens one authenticated fetch stream, shows “New RFP — needs processing”, and reconnects with backoff. Detail polling stays.
+- Design note: `docs/milestone-10/part-1/sse-design.md`.
 - Added Part 3 approval on the existing ticket. New tables are created by `init_db()`. Part 1 and Part 2 columns stay unchanged.
 - Each department has its own checkpoint thread. Owners approve, reject, or request changes. A capacity action can revise the other named department and reopen an approval that the new conflict affects.
 - The final Markdown document is stored once. The ticket becomes `done` in that same write. `/backoffice/rfp` shows the owner cards and the document action.
@@ -47,6 +50,11 @@ Working branch is `milestone-10`. Milestone 9 Part 3 is implemented on the exist
 
 ## Validation results
 
+- From `services/api`: `uv run pytest tests/test_rfp_notifications.py tests/test_rfp_api.py tests/test_rfp_persistence.py tests/test_serialization_audit.py -q --tb=line` passed: 22 passed, 1 existing Starlette deprecation warning, in 65.02s.
+- `npm test -w uis/web -- --watchAll=false --testTimeout=20000 src/lib/__tests__/rfpEvents.test.ts src/components/__tests__/RfpArrivals.test.tsx src/lib/__tests__/rfp.test.ts --coverage=false` passed: 11 passed.
+- `npm test -w uis/web -- --watchAll=false --testTimeout=20000 src/components/__tests__/RfpIntake.test.tsx --coverage=false` passed: 13 passed.
+- `npm run typecheck -w uis/website` and `npm run typecheck -w uis/web` completed with no errors. The web check was re-run after a test-only type fix.
+- The two-browser dashboard check and a live PDF upload were not run.
 - From `services/api`: `uv run pytest ../../tests/pipelines/rfp_intake -q --tb=line` passed: 54 passed in 5.21s.
 - From `services/api`: `uv run pytest tests/test_rfp_approval.py tests/test_serialization_audit.py -q --tb=line` passed: 14 passed in 59.03s. An earlier run of the approval tests plus `tests/test_rfp_response.py` and `tests/test_rfp_persistence.py` passed: 21 passed in 71.83s, before the capacity-reopen change. The final-document test passed again after that change.
 - `npm test -w uis/web -- --watchAll=false src/lib/__tests__/rfp.test.ts src/components/__tests__/RfpIntake.test.tsx` passed: 17 passed.
@@ -121,4 +129,4 @@ python3 data/pipelines/pipeline.py
 docker compose up --build
 ```
 
-Last updated: 2026-12-02
+Last updated: 2026-12-02. Milestone 10 Part 1 stream is in the working tree and is not committed.
