@@ -2,16 +2,22 @@
 
 ## Goal
 
-Add a fail-closed protection harness around the Part 1 staff agent so it serves as the HealthCore compliance assistant. Check each turn before RAG, MCP, answer generation, and memory side effects. Release every answer through one output check. The handoff is archived at [`archive/2026-11-18-agent-gaurdrails/agent-gaurdrails-context.md`](archive/2026-11-18-agent-gaurdrails/agent-gaurdrails-context.md). Part 1 memory stays as built.
+Milestone 10 Part 2: live Compliance chat on the existing `/knowledge` page. Staff see model deltas, can redirect a reply, and restore the same session. The contract is [`milestone-10-part-2-context.md`](../milestone-10-part-2-context.md). Part 1 SSE stays as shipped.
 
 ## Scope (this iteration)
 
-- Screen `POST /agent/query` before memory confirmation, retrieval, and the incident tool. Restricted turns return a fixed template and do not call those downstream steps.
-- Keep the Part 1 contract: `{ "answer", "run_id", "conversation_id", "memory_proposal" }`, user-owned confirm-before-save, and the memory privacy gate.
-- Use an agent-only compliance system message. `POST /knowledge/query` keeps the coordinator prompt and its current contract. The staff page calls the agent.
-- Do not add compliance policy documents. Missing evidence tells staff to contact Compliance. Tests use labeled synthetic fixtures.
-- Durable checkpoints and traces still omit question and answer text, and they no longer store an incident id.
-- Record sanitized block and redirect events. A local command prints session counts. No new HTTP report route.
+- Reuse the Compliance graph, prompts, tools, and confirm-before-save memory. `POST /agent/query` and `POST /knowledge/query` stay.
+- `session_id` is `uuid4().hex` and is passed to memory as `conversation_id`. Each generation keeps a fresh `run_id` as the LangGraph `thread_id`.
+- Stream model deltas through a cancellable HTTP client. Hold back the tail until `release_answer` can accept it. Do not emit a span the finished gate would replace.
+- One API process, one producer per session, a SQLite transcript of screened user text and released assistant text.
+
+## Verified integration seams
+
+- Staff page: `uis/web/src/components/KnowledgeAssistant.tsx` calls `askAgent`, which posts `/agent/query` and waits for the full answer.
+- `run_agent` uses `graph.invoke` and `thread_id=run_id`. `generate_answer` uses one buffered `httpx.post`.
+- `release_answer` inspects the finished answer. Fixed replies pass. Unsafe text and unknown citations are replaced as a whole.
+- `DurableSafeSaver` does not store a transcript. `conversation_id` must already be 32 hex characters.
+- Part 1: `GET /notifications/stream` is unchanged.
 
 ## Scope (standing)
 
@@ -42,7 +48,7 @@ HealthCore: 12 outpatient clinics (US + UK), ~200 staff, ~$28M revenue.
 
 Staff UI is `uis/web` (port 3001), not `uis/backoffice`. FastAPI lives at `services/api`. Browser API calls use `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`.
 
-Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai-frontend/` through `archive/2026-11-18-agent-gaurdrails/`.
+Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai-frontend/` through `archive/2026-12-02-milestone-10-part-1/`.
 
 ## Relevant files
 
@@ -53,5 +59,17 @@ Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai
 | `memory-bank/implementation-memory/index.md` | Durable implementation catalog |
 | `archive/2026-11-13-agent-memory/agent-memory-context.md` | Archived agent-memory handoff |
 | `archive/2026-11-18-agent-gaurdrails/agent-gaurdrails-context.md` | Archived harness handoff |
-| `services/api/app/agent/` | Support agent, harness, privacy gate, and memory store |
+| `services/api/app/agent/` | Support agent, harness, privacy gate, and memory store. Do not add RFP nodes |
 | `uis/web/src/components/KnowledgeAssistant.tsx` | Staff entry for the compliance agent |
+| `archive/2026-11-30-milestone-9-part-2/milestone-9-part-2-context.md` | Archived Part 2 contract |
+| `archive/2026-11-27-milestone-9-part-1/milestone-9-part-1-context.md` | Archived Part 1 contract |
+| `data/pipelines/rfp_intake/` | Intake graph and Part 2 response graph |
+| `services/api/app/rfp/` | Ticket persistence and upload orchestration |
+| `uis/web/src/app/(protected)/backoffice/rfp/page.tsx` | Staff RFP page, including Part 3 approval |
+| `archive/2026-12-02-milestone-9-part-3/milestone-9-part-3-context.md` | Archived Part 3 contract |
+| `archive/2026-12-02-milestone-10-part-1/milestone-10-part-1-context.md` | Archived Part 1 SSE contract |
+| `milestone-10-part-2-context.md` | Part 2 WebSocket chat contract |
+| `services/api/app/agent/chat/` | Session transcript, release holdback, and socket coordinator |
+| `docs/milestone-10/part-2/websocket-chat-design.md` | WebSocket design answers |
+| `services/api/app/notifications/` | Arrival journal, DTO, and stream |
+| `docs/milestone-10/part-1/sse-design.md` | SSE design answers |

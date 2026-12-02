@@ -34,6 +34,7 @@ venv/
 # Local agent checkpoints and traces
 services/api/data/agent_checkpoints.sqlite*
 services/api/data/agent_traces.sqlite*
+services/api/data/rfp_approval_checkpoints.sqlite*
 services/api/data/agent_guard_events.jsonl
 
 # Generated incident analysis exports (keep sample fixture)
@@ -43,3 +44,4 @@ scripts/incident_metrics_export.csv
 data/raw/telemetry_*.csv
 data/raw/nightly_export.log
 data/raw/*.tmp.*
+data/raw/*.pdf

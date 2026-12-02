@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import time
 from contextvars import ContextVar
@@ -57,6 +58,12 @@ class RetrievalUnavailableError(KnowledgeError):
 
 
 class GenerationUnavailableError(KnowledgeError):
+    category = "generation"
+
+
+class GenerationCancelled(KnowledgeError):
+    """The caller closed the model stream before it finished."""
+
     category = "generation"
 
 
@@ -214,6 +221,77 @@ def _call_generation(system: str, user: str) -> str:
     if not isinstance(content, str) or not content.strip():
         raise GenerationUnavailableError("The answer service returned an empty reply.")
     return content.strip()
+
+
+def iter_model_deltas(system: str, user: str, control, client_factory=None):
+    """Yield content deltas from a cancellable chat-completions stream.
+
+    `generate_answer` stays buffered. This path is only for a live chat turn.
+    """
+
+    import httpx
+
+    if control.aborted.is_set():
+        raise GenerationCancelled("The answer stream was closed.")
+    settings = load_settings(require_models=True)
+    factory = client_factory or httpx.Client
+    client = factory(timeout=settings.timeout_seconds)
+    control.attach_client(client)
+    try:
+        if control.aborted.is_set():
+            raise GenerationCancelled("The answer stream was closed.")
+        with client.stream(
+            "POST",
+            f"{settings.base_url}/chat/completions",
+            headers={
+                "Authorization": f"Bearer {settings.api_key}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "model": settings.generation_model_id,
+                "temperature": 0,
+                "max_tokens": settings.max_output_tokens,
+                "stream": True,
+                "messages": [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": user},
+                ],
+            },
+        ) as response:
+            if response.status_code >= 400:
+                raise GenerationUnavailableError("The answer service rejected the request.")
+            for line in response.iter_lines():
+                if control.aborted.is_set():
+                    raise GenerationCancelled("The answer stream was closed.")
+                if not line:
+                    continue
+                payload = line[5:].strip() if line.startswith("data:") else ""
+                if not payload:
+                    continue
+                if payload == "[DONE]":
+                    break
+                try:
+                    body = json.loads(payload)
+                    delta = body["choices"][0]["delta"].get("content") or ""
+                except (KeyError, IndexError, TypeError, ValueError) as exc:
+                    raise GenerationUnavailableError(
+                        "The answer service returned an unusable reply."
+                    ) from exc
+                if isinstance(delta, str) and delta:
+                    yield delta
+    except GenerationCancelled:
+        raise
+    except httpx.TimeoutException as exc:
+        raise GenerationUnavailableError("The answer service timed out.") from exc
+    except httpx.HTTPError as exc:
+        if control.aborted.is_set():
+            raise GenerationCancelled("The answer stream was closed.") from exc
+        raise GenerationUnavailableError("The answer service is unavailable.") from exc
+    finally:
+        try:
+            client.close()
+        finally:
+            control.mark_closed()
 
 
 def generate_answer(

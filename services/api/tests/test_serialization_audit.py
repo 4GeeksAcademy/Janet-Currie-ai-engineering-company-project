@@ -55,11 +55,22 @@ JSON_ROUTES: dict[tuple[str, str], str] = {
     ("GET", "/tasks/{task_id}"): "TaskStatusResponse",
     ("POST", "/knowledge/query"): "KnowledgeAnswer",
     ("POST", "/agent/query"): "AgentAnswer",
+    ("POST", "/agent/chat/sessions"): "ChatSession",
+    ("POST", "/rfp/tickets"): "TicketAccepted",
+    ("GET", "/rfp/tickets"): "TicketListResponse",
+    ("GET", "/rfp/tickets/{ticket_id}"): "TicketDetail",
+    ("POST", "/rfp/tickets/{ticket_id}/reprocess"): "TicketAccepted",
+    ("POST", "/rfp/tickets/{ticket_id}/response-generation"): "TicketAccepted",
+    ("POST", "/rfp/tickets/{ticket_id}/approval-workflow"): "ApprovalWorkflowAccepted",
+    ("POST", "/rfp/tickets/{ticket_id}/approvals/{department_id}"): "DecisionAccepted",
+    ("GET", "/rfp/tickets/{ticket_id}/workflow-trace"): "WorkflowTraceResponse",
+    ("GET", "/rfp/tickets/{ticket_id}/final-document"): "FinalDocumentResponse",
 }
 
 SPECIAL_ROUTES: dict[tuple[str, str], str] = {
     ("DELETE", "/users/{user_id}"): "204",
     ("GET", "/api/incidents/results/export"): "csv",
+    ("GET", "/notifications/stream"): "sse",
 }
 
 SECRET_KEYS = {"password", "hashed_password", "jti"}

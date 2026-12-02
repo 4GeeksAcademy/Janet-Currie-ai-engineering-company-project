@@ -31,6 +31,12 @@ os.environ["AGENT_TRACE_PATH"] = AGENT_TRACE
 _memory_fd, AGENT_MEMORY = tempfile.mkstemp(suffix="-agent-memory.sqlite")
 os.close(_memory_fd)
 os.environ["AGENT_MEMORY_PATH"] = AGENT_MEMORY
+_chat_fd, AGENT_CHAT = tempfile.mkstemp(suffix="-agent-chat.sqlite")
+os.close(_chat_fd)
+os.environ["AGENT_CHAT_PATH"] = AGENT_CHAT
+_rfp_fd, RFP_CHECKPOINT = tempfile.mkstemp(suffix="-rfp-checkpoints.sqlite")
+os.close(_rfp_fd)
+os.environ["RFP_CHECKPOINT_PATH"] = RFP_CHECKPOINT
 
 for path in (str(API_ROOT), str(SCRIPTS), str(REPO_ROOT / "data")):
     if path not in sys.path:

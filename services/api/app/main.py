@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 import sys
 from pathlib import Path
@@ -31,6 +32,8 @@ for _path in (str(_SCRIPTS), str(_DATA)):
 from langgraph.checkpoint.sqlite import SqliteSaver
 
 from app.agent.checkpoint import DurableSafeSaver
+from app.agent.chat.hub import ChatHub
+from app.agent.chat.store import ChatStore, chat_path
 from app.agent.graph import compile_agent
 from app.agent.memory_store import MemoryStore, memory_path
 from app.agent.trace import SqliteTraceStore, store_paths
@@ -43,8 +46,11 @@ from app.routers import (  # noqa: E402
     incidents,
     inventory,
     knowledge,
+    agent_chat,
+    notifications,
     profiles,
     reporting,
+    rfp,
     suppliers,
     tasks,
     telemetry,
@@ -58,11 +64,23 @@ async def lifespan(_app: FastAPI):
     checkpoint_path, trace_path = store_paths()
     _app.state.agent_traces = SqliteTraceStore(trace_path)
     _app.state.agent_memory = MemoryStore(memory_path())
+    workers = os.getenv("WEB_CONCURRENCY", "1").strip() or "1"
+    if workers != "1":
+        logger.warning("chat_single_process_required workers=%s", workers)
     with SqliteSaver.from_conn_string(checkpoint_path) as checkpointer:
         _app.state.agent_graph = compile_agent(DurableSafeSaver(checkpointer))
+        _app.state.chat_store = ChatStore(chat_path())
+        _app.state.chat_hub = ChatHub(
+            _app.state.chat_store,
+            _app.state.agent_memory,
+            _app.state.agent_graph,
+            _app.state.agent_traces,
+        )
         try:
             yield
         finally:
+            await _app.state.chat_hub.shutdown()
+            await asyncio.get_running_loop().shutdown_default_executor()
             response_cache.clear()
             report_cache.clear()
 
@@ -104,9 +122,12 @@ app.include_router(suppliers.router)
 app.include_router(inventory.router)
 app.include_router(telemetry.router)
 app.include_router(reporting.router)
+app.include_router(rfp.router)
 app.include_router(tasks.router)
 app.include_router(knowledge.router)
 app.include_router(agent.router)
+app.include_router(agent_chat.router)
+app.include_router(notifications.router)
 
 
 @app.exception_handler(RequestValidationError)
