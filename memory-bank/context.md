@@ -2,7 +2,7 @@
 
 ## Goal
 
-Milestone 9 Part 3: named department owners approve the current Part 2 drafts, conflicts follow the fixed arbiters, and one final proposal is stored on the same ticket. The contract is [`milestone-9-part-3-context.md`](../milestone-9-part-3-context.md). Parts 1 and 2 stay archived.
+Milestone 9 Part 3: named department owners approve the current Part 2 drafts, conflicts follow the fixed arbiters, and one final proposal is stored on the same ticket. The contract is archived at [`archive/2026-12-02-milestone-9-part-3/milestone-9-part-3-context.md`](archive/2026-12-02-milestone-9-part-3/milestone-9-part-3-context.md). Parts 1 and 2 stay archived. The next brief is the empty [`milestone-10-part-1-context.md`](../milestone-10-part-1-context.md).
 
 ## Scope (this iteration)
 
@@ -39,7 +39,7 @@ HealthCore: 12 outpatient clinics (US + UK), ~200 staff, ~$28M revenue.
 
 Staff UI is `uis/web` (port 3001), not `uis/backoffice`. FastAPI lives at `services/api`. Browser API calls use `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`.
 
-Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai-frontend/` through `archive/2026-11-30-milestone-9-part-2/`.
+Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai-frontend/` through `archive/2026-12-02-milestone-9-part-3/`.
 
 ## Relevant files
 
@@ -57,4 +57,5 @@ Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai
 | `data/pipelines/rfp_intake/` | Intake graph and Part 2 response graph |
 | `services/api/app/rfp/` | Ticket persistence and upload orchestration |
 | `uis/web/src/app/(protected)/backoffice/rfp/page.tsx` | Staff RFP page, including Part 3 approval |
-| `milestone-9-part-3-context.md` | Part 3 contract plus this checkout's alignment notes |
+| `archive/2026-12-02-milestone-9-part-3/milestone-9-part-3-context.md` | Archived Part 3 contract |
+| `milestone-10-part-1-context.md` | Empty context file for the next iteration |

@@ -2,7 +2,7 @@
 
 ## Current state
 
-Working branch is `milestone-9`. Milestone 9 Part 3 is implemented on the existing RFP ticket and is not committed. Live model drafts stay unverified until `LLM_API_KEY`, `LLM_BASE_URL`, and `GENERATION_MODEL_ID` are set.
+Working branch is `milestone-10`. Milestone 9 Part 3 is implemented on the existing RFP ticket. The Part 3 contract is archived, and `milestone-10-part-1-context.md` is empty. Live model drafts stay unverified until `LLM_API_KEY`, `LLM_BASE_URL`, and `GENERATION_MODEL_ID` are set.
 
 ## Completed (standing)
 
@@ -24,6 +24,7 @@ Working branch is `milestone-9`. Milestone 9 Part 3 is implemented on the existi
 - Pinned `markitdown==0.0.1a3` in the API requirements. Readability stays local because `textstat` shadowed the API tests.
 - Archived the contract at `memory-bank/archive/2026-11-27-milestone-9-part-1/milestone-9-part-1-context.md`.
 - Archived the Part 2 contract at `memory-bank/archive/2026-11-30-milestone-9-part-2/milestone-9-part-2-context.md`.
+- Archived the Part 3 contract at `memory-bank/archive/2026-12-02-milestone-9-part-3/milestone-9-part-3-context.md`.
 
 ## Earlier iterations still in force
 
@@ -100,7 +101,7 @@ No 4Geeks model ids or API key are in the local env files. Live model answers, i
 
 1. When the model settings and Redis are available, run a signed-in Meridian approval in the browser and record the live Meridian, Thames, and MedFlow results separately from the deterministic tests.
 2. Knowledge-helper live scoring stays separate.
-3. Do not commit or push until asked.
+3. Do not push until asked.
 
 ## Run commands (durable)
 
@@ -120,4 +121,4 @@ python3 data/pipelines/pipeline.py
 docker compose up --build
 ```
 
-Last updated: 2026-11-30
+Last updated: 2026-12-02
