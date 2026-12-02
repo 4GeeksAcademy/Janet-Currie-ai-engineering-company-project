@@ -2,21 +2,22 @@
 
 ## Goal
 
-Milestone 10 Part 1: push one `rfp_ticket_created` notice to the existing RFP dashboard over authenticated Server-Sent Events. Contract: [`milestone-10-part-1-context.md`](../milestone-10-part-1-context.md). Milestone 9 stays in place. Part 3 is archived at [`archive/2026-12-02-milestone-9-part-3/milestone-9-part-3-context.md`](archive/2026-12-02-milestone-9-part-3/milestone-9-part-3-context.md).
+Milestone 10 Part 2: live Compliance chat on the existing `/knowledge` page. Staff see model deltas, can redirect a reply, and restore the same session. The contract is [`milestone-10-part-2-context.md`](../milestone-10-part-2-context.md). Part 1 SSE stays as shipped.
 
 ## Scope (this iteration)
 
-- Emit after `persist_completion` returns. The event payload status is the literal `analyzing`. The ticket row keeps its real status.
-- `GET /notifications/stream` uses the existing staff JWT. A small journal in the RFP database fans the arrival out to each signed-in viewer.
-- The existing `/backoffice/rfp` page shows a “New RFP — needs processing” notice and reconnects after a drop. Detail polling stays.
+- Reuse the Compliance graph, prompts, tools, and confirm-before-save memory. `POST /agent/query` and `POST /knowledge/query` stay.
+- `session_id` is `uuid4().hex` and is passed to memory as `conversation_id`. Each generation keeps a fresh `run_id` as the LangGraph `thread_id`.
+- Stream model deltas through a cancellable HTTP client. Hold back the tail until `release_answer` can accept it. Do not emit a span the finished gate would replace.
+- One API process, one producer per session, a SQLite transcript of screened user text and released assistant text.
 
 ## Verified integration seams
 
-- Provisional row: `create_ticket` sets `analyzing` and leaves `rfp_id` empty.
-- Acceptance: `complete_intake` assigns `rfp_id`, safe metadata, and `intake_complete` in one commit. There is no committed accepted row that is still `analyzing`.
-- Writer: `run_rfp_intake` calls `persist_completion` only when intake outcome is `intake_complete`. Discard, PHI block, and failure do not.
-- Dashboard: `uis/web/src/components/rfp/RfpIntake.tsx` on `/backoffice/rfp`. The list request uses the default 20-row page. Opening a ticket calls `setActiveId`.
-- Authorization: `get_current_user`. List and detail are not filtered by owner. Any active staff user can read every ticket.
+- Staff page: `uis/web/src/components/KnowledgeAssistant.tsx` calls `askAgent`, which posts `/agent/query` and waits for the full answer.
+- `run_agent` uses `graph.invoke` and `thread_id=run_id`. `generate_answer` uses one buffered `httpx.post`.
+- `release_answer` inspects the finished answer. Fixed replies pass. Unsafe text and unknown citations are replaced as a whole.
+- `DurableSafeSaver` does not store a transcript. `conversation_id` must already be 32 hex characters.
+- Part 1: `GET /notifications/stream` is unchanged.
 
 ## Scope (standing)
 
@@ -47,7 +48,7 @@ HealthCore: 12 outpatient clinics (US + UK), ~200 staff, ~$28M revenue.
 
 Staff UI is `uis/web` (port 3001), not `uis/backoffice`. FastAPI lives at `services/api`. Browser API calls use `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`.
 
-Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai-frontend/` through `archive/2026-12-02-milestone-9-part-3/`.
+Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai-frontend/` through `archive/2026-12-02-milestone-10-part-1/`.
 
 ## Relevant files
 
@@ -66,6 +67,9 @@ Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai
 | `services/api/app/rfp/` | Ticket persistence and upload orchestration |
 | `uis/web/src/app/(protected)/backoffice/rfp/page.tsx` | Staff RFP page, including Part 3 approval |
 | `archive/2026-12-02-milestone-9-part-3/milestone-9-part-3-context.md` | Archived Part 3 contract |
-| `milestone-10-part-1-context.md` | Part 1 SSE arrival contract |
+| `archive/2026-12-02-milestone-10-part-1/milestone-10-part-1-context.md` | Archived Part 1 SSE contract |
+| `milestone-10-part-2-context.md` | Part 2 WebSocket chat contract |
+| `services/api/app/agent/chat/` | Session transcript, release holdback, and socket coordinator |
+| `docs/milestone-10/part-2/websocket-chat-design.md` | WebSocket design answers |
 | `services/api/app/notifications/` | Arrival journal, DTO, and stream |
 | `docs/milestone-10/part-1/sse-design.md` | SSE design answers |

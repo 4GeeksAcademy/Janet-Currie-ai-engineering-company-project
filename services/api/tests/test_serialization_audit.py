@@ -55,6 +55,7 @@ JSON_ROUTES: dict[tuple[str, str], str] = {
     ("GET", "/tasks/{task_id}"): "TaskStatusResponse",
     ("POST", "/knowledge/query"): "KnowledgeAnswer",
     ("POST", "/agent/query"): "AgentAnswer",
+    ("POST", "/agent/chat/sessions"): "ChatSession",
     ("POST", "/rfp/tickets"): "TicketAccepted",
     ("GET", "/rfp/tickets"): "TicketListResponse",
     ("GET", "/rfp/tickets/{ticket_id}"): "TicketDetail",
