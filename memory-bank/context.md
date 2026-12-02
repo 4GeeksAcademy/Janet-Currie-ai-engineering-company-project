@@ -2,13 +2,22 @@
 
 ## Goal
 
-Milestone 9 Part 3: named department owners approve the current Part 2 drafts, conflicts follow the fixed arbiters, and one final proposal is stored on the same ticket. The contract is [`milestone-9-part-3-context.md`](../milestone-9-part-3-context.md). Parts 1 and 2 stay archived.
+Milestone 10 Part 2: live Compliance chat on the existing `/knowledge` page. Staff see model deltas, can redirect a reply, and restore the same session. The contract is [`milestone-10-part-2-context.md`](../milestone-10-part-2-context.md). Part 1 SSE stays as shipped.
 
 ## Scope (this iteration)
 
-- Start from a Part 2-ready ticket. Readiness stays the existing status plus `processing_state == "succeeded"`. New Part 3 rows live in new tables created by `init_db()`.
-- Three interruptible approval branches use a dedicated SQLite checkpointer. Revisions call the existing single-section generator and evaluators. The Part 2 draft column and attempt history stay the Part 2 record.
-- The same `/backoffice/rfp` page shows owner decisions, arbitration, and the final document.
+- Reuse the Compliance graph, prompts, tools, and confirm-before-save memory. `POST /agent/query` and `POST /knowledge/query` stay.
+- `session_id` is `uuid4().hex` and is passed to memory as `conversation_id`. Each generation keeps a fresh `run_id` as the LangGraph `thread_id`.
+- Stream model deltas through a cancellable HTTP client. Hold back the tail until `release_answer` can accept it. Do not emit a span the finished gate would replace.
+- One API process, one producer per session, a SQLite transcript of screened user text and released assistant text.
+
+## Verified integration seams
+
+- Staff page: `uis/web/src/components/KnowledgeAssistant.tsx` calls `askAgent`, which posts `/agent/query` and waits for the full answer.
+- `run_agent` uses `graph.invoke` and `thread_id=run_id`. `generate_answer` uses one buffered `httpx.post`.
+- `release_answer` inspects the finished answer. Fixed replies pass. Unsafe text and unknown citations are replaced as a whole.
+- `DurableSafeSaver` does not store a transcript. `conversation_id` must already be 32 hex characters.
+- Part 1: `GET /notifications/stream` is unchanged.
 
 ## Scope (standing)
 
@@ -39,7 +48,7 @@ HealthCore: 12 outpatient clinics (US + UK), ~200 staff, ~$28M revenue.
 
 Staff UI is `uis/web` (port 3001), not `uis/backoffice`. FastAPI lives at `services/api`. Browser API calls use `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`.
 
-Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai-frontend/` through `archive/2026-11-30-milestone-9-part-2/`.
+Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai-frontend/` through `archive/2026-12-02-milestone-10-part-1/`.
 
 ## Relevant files
 
@@ -57,4 +66,10 @@ Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai
 | `data/pipelines/rfp_intake/` | Intake graph and Part 2 response graph |
 | `services/api/app/rfp/` | Ticket persistence and upload orchestration |
 | `uis/web/src/app/(protected)/backoffice/rfp/page.tsx` | Staff RFP page, including Part 3 approval |
-| `milestone-9-part-3-context.md` | Part 3 contract plus this checkout's alignment notes |
+| `archive/2026-12-02-milestone-9-part-3/milestone-9-part-3-context.md` | Archived Part 3 contract |
+| `archive/2026-12-02-milestone-10-part-1/milestone-10-part-1-context.md` | Archived Part 1 SSE contract |
+| `milestone-10-part-2-context.md` | Part 2 WebSocket chat contract |
+| `services/api/app/agent/chat/` | Session transcript, release holdback, and socket coordinator |
+| `docs/milestone-10/part-2/websocket-chat-design.md` | WebSocket design answers |
+| `services/api/app/notifications/` | Arrival journal, DTO, and stream |
+| `docs/milestone-10/part-1/sse-design.md` | SSE design answers |

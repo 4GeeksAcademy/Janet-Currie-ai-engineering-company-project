@@ -2,7 +2,7 @@
 
 ## Current state
 
-Working branch is `milestone-9`. Milestone 9 Part 3 is implemented on the existing RFP ticket and is not committed. Live model drafts stay unverified until `LLM_API_KEY`, `LLM_BASE_URL`, and `GENERATION_MODEL_ID` are set.
+Working branch is `milestone-10`. Milestone 10 Part 2 streams the existing Compliance assistant on `/knowledge` over an authenticated WebSocket. Part 1 SSE stays. Live model streams stay unverified until `LLM_API_KEY`, `LLM_BASE_URL`, and `GENERATION_MODEL_ID` are set.
 
 ## Completed (standing)
 
@@ -10,6 +10,13 @@ Working branch is `milestone-9`. Milestone 9 Part 3 is implemented on the existi
 
 ## Completed (this iteration)
 
+- Added `POST /agent/chat/sessions` and `/agent/chat/ws`. The session id is the memory `conversation_id`. Each turn still uses a fresh `run_id` as the graph thread.
+- The chat path streams `iter_model_deltas` and holds the tail until `release_answer` can accept it. `POST /agent/query` still uses the buffered call.
+- The Compliance page shows a transcript, keeps the composer available during a reply, and restores the snapshot before live tokens.
+- Design note: `docs/milestone-10/part-2/websocket-chat-design.md`.
+- Added `rfp_arrival_event` and `GET /notifications/stream`. The worker records one arrival after `persist_completion`. The payload status stays `analyzing` while the ticket keeps its real status.
+- The RFP page opens one authenticated fetch stream, shows “New RFP — needs processing”, and reconnects with backoff. Detail polling stays.
+- Design note: `docs/milestone-10/part-1/sse-design.md`.
 - Added Part 3 approval on the existing ticket. New tables are created by `init_db()`. Part 1 and Part 2 columns stay unchanged.
 - Each department has its own checkpoint thread. Owners approve, reject, or request changes. A capacity action can revise the other named department and reopen an approval that the new conflict affects.
 - The final Markdown document is stored once. The ticket becomes `done` in that same write. `/backoffice/rfp` shows the owner cards and the document action.
@@ -24,6 +31,8 @@ Working branch is `milestone-9`. Milestone 9 Part 3 is implemented on the existi
 - Pinned `markitdown==0.0.1a3` in the API requirements. Readability stays local because `textstat` shadowed the API tests.
 - Archived the contract at `memory-bank/archive/2026-11-27-milestone-9-part-1/milestone-9-part-1-context.md`.
 - Archived the Part 2 contract at `memory-bank/archive/2026-11-30-milestone-9-part-2/milestone-9-part-2-context.md`.
+- Archived the Part 3 contract at `memory-bank/archive/2026-12-02-milestone-9-part-3/milestone-9-part-3-context.md`.
+- Archived the Part 1 SSE contract at `memory-bank/archive/2026-12-02-milestone-10-part-1/milestone-10-part-1-context.md`.
 
 ## Earlier iterations still in force
 
@@ -46,6 +55,16 @@ Working branch is `milestone-9`. Milestone 9 Part 3 is implemented on the existi
 
 ## Validation results
 
+- From `services/api`: `uv run pytest tests/test_stream_release.py tests/test_agent_chat.py tests/test_agent.py tests/test_agent_harness.py tests/test_agent_memory.py tests/test_memory_privacy.py tests/test_knowledge.py tests/test_serialization_audit.py -q --tb=line` passed: 85 passed, 1 existing Starlette deprecation warning, in 97.06s.
+- `uv run pytest tests/test_agent_chat.py::test_provider_failure_uses_a_safe_terminal_event -q --tb=short` passed: 1 passed in 1.72s.
+- `npm test -w uis/web -- --watchAll=false --coverage=false src/lib/__tests__/chatClient.test.ts src/components/__tests__/KnowledgeAssistant.test.tsx` passed: 12 passed.
+- `npm run typecheck -w uis/web` completed with no errors.
+- `LLM_API_KEY`, `LLM_BASE_URL`, and `GENERATION_MODEL_ID` are unset. A live provider stream, a manual redirect, and a signed-in browser session were not run.
+- From `services/api`: `uv run pytest tests/test_rfp_notifications.py tests/test_rfp_api.py tests/test_rfp_persistence.py tests/test_serialization_audit.py -q --tb=line` passed: 22 passed, 1 existing Starlette deprecation warning, in 65.02s.
+- `npm test -w uis/web -- --watchAll=false --testTimeout=20000 src/lib/__tests__/rfpEvents.test.ts src/components/__tests__/RfpArrivals.test.tsx src/lib/__tests__/rfp.test.ts --coverage=false` passed: 11 passed.
+- `npm test -w uis/web -- --watchAll=false --testTimeout=20000 src/components/__tests__/RfpIntake.test.tsx --coverage=false` passed: 13 passed.
+- `npm run typecheck -w uis/website` and `npm run typecheck -w uis/web` completed with no errors. The web check was re-run after a test-only type fix.
+- The two-browser dashboard check and a live PDF upload were not run.
 - From `services/api`: `uv run pytest ../../tests/pipelines/rfp_intake -q --tb=line` passed: 54 passed in 5.21s.
 - From `services/api`: `uv run pytest tests/test_rfp_approval.py tests/test_serialization_audit.py -q --tb=line` passed: 14 passed in 59.03s. An earlier run of the approval tests plus `tests/test_rfp_response.py` and `tests/test_rfp_persistence.py` passed: 21 passed in 71.83s, before the capacity-reopen change. The final-document test passed again after that change.
 - `npm test -w uis/web -- --watchAll=false src/lib/__tests__/rfp.test.ts src/components/__tests__/RfpIntake.test.tsx` passed: 17 passed.
@@ -98,9 +117,10 @@ No 4Geeks model ids or API key are in the local env files. Live model answers, i
 
 ## Next steps
 
-1. When the model settings and Redis are available, run a signed-in Meridian approval in the browser and record the live Meridian, Thames, and MedFlow results separately from the deterministic tests.
-2. Knowledge-helper live scoring stays separate.
-3. Do not commit or push until asked.
+1. When the model settings are present, sign in, ask a compliance question on `/knowledge`, redirect it mid-reply, and record that the chunks arrived before the provider finished.
+2. When the model settings and Redis are available, run a signed-in Meridian approval in the browser and record the live Meridian, Thames, and MedFlow results separately from the deterministic tests.
+3. Knowledge-helper live scoring stays separate.
+4. Do not push until asked.
 
 ## Run commands (durable)
 
@@ -120,4 +140,4 @@ python3 data/pipelines/pipeline.py
 docker compose up --build
 ```
 
-Last updated: 2026-11-30
+Last updated: 2026-12-02. Part 2 chat is implemented and the deterministic checks above passed. Live model streaming was not run.

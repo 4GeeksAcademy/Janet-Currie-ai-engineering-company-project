@@ -1,5 +1,35 @@
 # Spec — Active iteration
 
+## Milestone 10 Part 2 requirements
+
+1. The existing Compliance assistant streams on `/knowledge`. Prompts, routing, tools, corpus, and confirm-before-save memory stay. `POST /agent/query` and `POST /knowledge/query` stay.
+2. `POST /agent/chat/sessions` creates an owned session and does not run the agent. The socket is `/agent/chat/ws?session_id=`. The first client frame is `auth`. Origin must be a staff origin. Failures close with `1008`.
+3. Model deltas are published only after the release holdback. A marker split across chunks, and a citation that fails at the end, never appear in a `token_chunk`. The finished `release_answer` gate still decides the stored answer.
+4. `interrupt_requested` aborts the model stream, keeps the released prefix as `interrupted`, and starts one new turn from `new_input`. Two sockets share one run.
+5. Reconnect sends `session_snapshot` before live tokens. A row left `streaming` becomes `interrupted` on startup.
+6. Part 1 SSE is unchanged. Logs and events do not carry staff question text, tokens, or passages.
+
+## Milestone 10 Part 2 acceptance
+
+- [x] Session, socket, streaming, interrupt, restore, and the Compliance page follow the requirements above.
+- [x] Focused API and UI tests pass without a live model.
+- [ ] A live provider stream and a manual HIPAA-to-UK-GDPR redirect were not run. The model settings are unset.
+
+## Milestone 10 Part 1 requirements
+
+1. A valid RFP produces one durable `rfp_ticket_created` event after acceptance. The payload status is `analyzing`. Provisional uploads, discarded uploads, PHI blocks, failures, and a second completion do not emit another arrival.
+2. `GET /notifications/stream` requires the existing bearer token. Missing, invalid, expired, reset, and inactive-user tokens receive the existing auth error and no event bytes.
+3. Frames are `text/event-stream`, with a cursor id, the event name, allowlisted JSON, and a blank line. Heartbeats are comments. `stream_ready` carries the baseline cursor and is not an arrival.
+4. Each viewer has its own cursor. Reconnect replays missed arrivals. A cursor that cannot be recovered returns HTTP 409 `cursor_expired`, and the page then pages the ticket list.
+5. The RFP page updates locally from the stream. An old arrival does not replace a newer ticket status. The same ticket is not shown twice.
+6. The stream does not call a model or agent. Payloads and logs stay on the allowlist.
+
+## Milestone 10 Part 1 acceptance
+
+- [x] Journal, stream, reconnect, and the dashboard notice follow the requirements above.
+- [x] Focused API and UI tests pass without a live model, Redis, or Postgres.
+- [ ] A two-browser manual check and a live PDF upload were not run. The design note records that limit.
+
 ## Milestone 9 Part 3 requirements
 
 1. A signed-in user starts approval only for a Part 2-ready ticket. The request returns `202` and does not wait for a person.
@@ -77,7 +107,7 @@
 ## Acceptance criteria
 
 - [x] Required memory-bank files exist at `memory-bank/` root.
-- [x] Completed iterations archived: `2026-07-29-monorepo-ai-frontend`, `2026-08-28-supplier-directory`, `2026-08-28-staff-auth`, `2026-08-31-error-handling`, `2026-09-04-bullet-proof`, `2026-09-18-inventory-api`, `2026-09-18-inventory-backoffice-ui`, `2026-09-23-docker-compose`, `2026-09-23-web-vitals`, `2026-09-24-serialization`, `2026-09-30-caching-optimisation`, `2026-10-14-telemetry`, `2026-10-21-data-pipeline`, `2026-11-04-background-processes`, `2026-11-04-message-queue`, `2026-11-05-sales-forecast-model`, `2026-11-07-regression-model-eval`, `2026-11-12-mcp-oauth-tools`, `2026-11-13-agent-memory`, `2026-11-18-agent-gaurdrails`, `2026-11-27-milestone-9-part-1`, `2026-11-30-milestone-9-part-2`.
+- [x] Completed iterations archived: `2026-07-29-monorepo-ai-frontend`, `2026-08-28-supplier-directory`, `2026-08-28-staff-auth`, `2026-08-31-error-handling`, `2026-09-04-bullet-proof`, `2026-09-18-inventory-api`, `2026-09-18-inventory-backoffice-ui`, `2026-09-23-docker-compose`, `2026-09-23-web-vitals`, `2026-09-24-serialization`, `2026-09-30-caching-optimisation`, `2026-10-14-telemetry`, `2026-10-21-data-pipeline`, `2026-11-04-background-processes`, `2026-11-04-message-queue`, `2026-11-05-sales-forecast-model`, `2026-11-07-regression-model-eval`, `2026-11-12-mcp-oauth-tools`, `2026-11-13-agent-memory`, `2026-11-18-agent-gaurdrails`, `2026-11-27-milestone-9-part-1`, `2026-11-30-milestone-9-part-2`, `2026-12-02-milestone-9-part-3`, `2026-12-02-milestone-10-part-1`.
 - [x] Project `AGENTS.md` points at the global memory-bank file names.
 - [x] AUTH-088 / API-042 / FE-019 implemented; results in [`TESTING.md`](../TESTING.md).
 - [x] `BulletProofApp-Context.md` moved to `memory-bank/archive/2026-09-04-bullet-proof/`.
@@ -115,7 +145,7 @@
 | `uis/website` | Public corporate site; EN/ES via `hc_lang` cookie; enquiry form; brand blues; no auth |
 | `uis/web` | Public `/login`, `/register`, `/forgot-password`, `/reset-password`; protected welcome, `/operations`, `/incidents`, `/suppliers`, `/knowledge`, `/backoffice/rfp`, `/backoffice/inventory/{products,orders,orders/inbound,orders/outbound}`, `/backoffice/reporting/monthly-clinic-supply-performance`, `/account/profile`, `/account/change-password` |
 | `scripts/` | Phase 1 `analyze.py` + `incidents-healthcore.csv`; `nightly_export.py` (DEV-53); `train_sales_forecast.py` and `eval_sales_forecast.py` (isolated `scripts/sales_forecast` uv env) |
-| `services/api` | Incidents + suppliers (TinyDB) + staff auth + inventory (SQLModel) + telemetry + reporting + JWT task status + knowledge helper + RFP intake. Login is `POST /auth/login`. `GET /health` public. Sensitive routes require bearer JWT. CORS from `CORS_ORIGINS` (default `http://localhost:3001`, `http://127.0.0.1:3001`). Public `POST /users` does not return email. Inventory catalogue GETs may be served from in-process TTL cache. Public `POST /telemetry/events`; `GET /telemetry/report` (60s cache). JWT `GET /reporting/...` for clinic-month KPIs and latest pipeline run. JWT `POST /reporting/pipeline-runs` enqueues Celery and returns `202 {"task_id"}`. JWT `GET /tasks/{task_id}` returns normalized Celery state. JWT `POST /knowledge/query` accepts `{ "question" }` and returns `{ "answer" }`. JWT `POST /agent/query` accepts `{ "question", "conversation_id"? }` and returns `{ "answer", "run_id", "conversation_id", "memory_proposal" }`. `memory_proposal` is null when nothing is waiting. The bearer token is not a memory key. JWT `POST /rfp/tickets` accepts one PDF and returns `202` with `ticket_id`, `status`, and `processing_state`. JWT `GET /rfp/tickets` and `GET /rfp/tickets/{ticket_id}` return safe ticket fields. Any signed-in user may read tickets. |
+| `services/api` | Incidents + suppliers (TinyDB) + staff auth + inventory (SQLModel) + telemetry + reporting + JWT task status + knowledge helper + RFP intake + Compliance chat. Login is `POST /auth/login`. `GET /health` public. Sensitive routes require bearer JWT. CORS from `CORS_ORIGINS` (default `http://localhost:3001`, `http://127.0.0.1:3001`). Public `POST /users` does not return email. Inventory catalogue GETs may be served from in-process TTL cache. Public `POST /telemetry/events`; `GET /telemetry/report` (60s cache). JWT `GET /reporting/...` for clinic-month KPIs and latest pipeline run. JWT `POST /reporting/pipeline-runs` enqueues Celery and returns `202 {"task_id"}`. JWT `GET /tasks/{task_id}` returns normalized Celery state. JWT `POST /knowledge/query` accepts `{ "question" }` and returns `{ "answer" }`. JWT `POST /agent/query` accepts `{ "question", "conversation_id"? }` and returns `{ "answer", "run_id", "conversation_id", "memory_proposal" }`. `memory_proposal` is null when nothing is waiting. The bearer token is not a memory key. JWT `POST /agent/chat/sessions` creates a Compliance chat session and does not run the agent. The chat socket is `/agent/chat/ws`. JWT `POST /rfp/tickets` accepts one PDF and returns `202` with `ticket_id`, `status`, and `processing_state`. JWT `GET /rfp/tickets` and `GET /rfp/tickets/{ticket_id}` return safe ticket fields. Any signed-in user may read tickets. JWT `GET /notifications/stream` is the Part 1 arrival stream. |
 | Compose | `docker compose up` from repo root: website 3000, staff UI 3001, API 8000, Redis 6379, Flower 5555 on network `healthcore_dev`. Worker is a separate process using `-A app.celery_app`. |
 | Future `services/healthcore-api` | FastAPI `/api/v1` domains; OpenAPI contract for frontends |
 | Agents | Skill discovery before non-trivial work; smallest change that satisfies the ask; no secrets; no git publish unless asked |

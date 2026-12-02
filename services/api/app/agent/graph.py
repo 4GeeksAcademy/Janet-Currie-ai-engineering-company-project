@@ -8,6 +8,7 @@ from contextvars import ContextVar
 
 from langgraph.graph import END, START, StateGraph
 
+from app.agent.chat.stream import generation_handle, stream_grounded_answer
 from app.agent.guard_events import record_event
 from app.agent.harness import (
     fallback_decision,
@@ -34,6 +35,7 @@ from app.agent.memory_policy import (
 from app.agent.privacy import PRIVACY_REFUSAL, is_phi_block, validate_memory_text
 from app.agent.state import AgentState
 from pipelines.rag import (
+    GenerationCancelled,
     GenerationUnavailableError,
     RetrievalError,
     RetrievalUnavailableError,
@@ -121,8 +123,13 @@ def _write_trace(node: str, state: AgentState) -> None:
 
 def _traced(name: str, function):
     def node(state: AgentState) -> dict:
+        handle = generation_handle.get()
+        if handle is not None and handle.aborted.is_set():
+            raise GenerationCancelled("The answer stream was closed.")
         try:
             update = function(state)
+        except GenerationCancelled:
+            raise
         except Exception:
             message = SEARCH_UNAVAILABLE if name == "retrieve" else ANSWER_UNAVAILABLE
             update = _failed(message)
@@ -131,6 +138,17 @@ def _traced(name: str, function):
         return update
 
     return node
+
+
+def _compose_answer(state: AgentState, passages: list[dict]) -> str:
+    notes = _notes(state)
+    handle = generation_handle.get()
+    question = state.get("question") or ""
+    if handle is None:
+        if notes:
+            return generate_answer(question, passages, memories=notes)
+        return generate_answer(question, passages)
+    return stream_grounded_answer(question, passages, notes, handle)
 
 
 def validate_question(state: AgentState) -> dict:
@@ -190,16 +208,21 @@ def search_once(state: AgentState) -> dict:
 
 def write_answer(state: AgentState) -> dict:
     passages = state.get("retrieved_context") or []
-    notes = _notes(state)
     try:
-        if notes:
-            answer = generate_answer(state.get("question") or "", passages, memories=notes)
-        else:
-            answer = generate_answer(state.get("question") or "", passages)
+        answer = _compose_answer(state, passages)
+    except GenerationCancelled:
+        raise
     except ConfigurationError:
         return _failed(NOT_CONFIGURED)
     except (GenerationUnavailableError, EmbeddingError):
         return _failed(ANSWER_UNAVAILABLE)
+    handle = generation_handle.get()
+    if handle is not None and handle.withheld_text is not None:
+        return {
+            "answer": handle.withheld_text,
+            "status": "refused",
+            "memory_proposal": None,
+        }
     return {"answer": answer, "status": "grounded"}
 
 
@@ -264,10 +287,9 @@ def join_sources(state: AgentState) -> dict:
         policy = NO_MATCH_ANSWER
     else:
         try:
-            if _notes(state):
-                policy = generate_answer(state.get("question") or "", passages, memories=_notes(state))
-            else:
-                policy = generate_answer(state.get("question") or "", passages)
+            policy = _compose_answer(state, passages)
+        except GenerationCancelled:
+            raise
         except (ConfigurationError, GenerationUnavailableError, EmbeddingError):
             policy = "The policy part could not be confirmed."
     incident = incident_answer(state.get("tool_outcome") or "", state.get("incident_result"))
@@ -606,6 +628,7 @@ def run_agent(
     owner_user_id: str | None = None,
     conversation_id: str | None = None,
     memory_store=None,
+    stream_handle=None,
 ) -> dict:
     """Run one question. The staff token stays in a context value, not the checkpoint."""
 
@@ -617,6 +640,7 @@ def run_agent(
     conversation_token = _conversation_id.set(conversation_id)
     note_token = _decision_note.set(None)
     audience_token = prompt_audience.set("compliance")
+    handle_token = generation_handle.set(stream_handle)
     try:
         result = graph.invoke(
             {
@@ -659,6 +683,7 @@ def run_agent(
             return {**result, "answer": released.answer, "memory_proposal": None, "status": "refused"}
         return {**result, "answer": answer}
     finally:
+        generation_handle.reset(handle_token)
         prompt_audience.reset(audience_token)
         _decision_note.reset(note_token)
         _conversation_id.reset(conversation_token)
