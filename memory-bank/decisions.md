@@ -1,6 +1,6 @@
 # Decisions — Active iteration
 
-Standing decisions that still constrain work. Completed-iteration snapshots: [`archive/2026-07-29-monorepo-ai-frontend/`](archive/2026-07-29-monorepo-ai-frontend/), [`archive/2026-08-28-supplier-directory/`](archive/2026-08-28-supplier-directory/), [`archive/2026-08-28-staff-auth/`](archive/2026-08-28-staff-auth/), [`archive/2026-08-31-error-handling/`](archive/2026-08-31-error-handling/), [`archive/2026-09-04-bullet-proof/`](archive/2026-09-04-bullet-proof/), [`archive/2026-09-18-inventory-api/`](archive/2026-09-18-inventory-api/), [`archive/2026-09-18-inventory-backoffice-ui/`](archive/2026-09-18-inventory-backoffice-ui/), [`archive/2026-09-23-docker-compose/`](archive/2026-09-23-docker-compose/), [`archive/2026-09-23-web-vitals/`](archive/2026-09-23-web-vitals/), [`archive/2026-09-24-serialization/`](archive/2026-09-24-serialization/), [`archive/2026-09-30-caching-optimisation/`](archive/2026-09-30-caching-optimisation/), [`archive/2026-10-14-telemetry/`](archive/2026-10-14-telemetry/), [`archive/2026-10-21-data-pipeline/`](archive/2026-10-21-data-pipeline/), [`archive/2026-11-04-background-processes/`](archive/2026-11-04-background-processes/), [`archive/2026-11-04-message-queue/`](archive/2026-11-04-message-queue/), [`archive/2026-11-05-sales-forecast-model/`](archive/2026-11-05-sales-forecast-model/), [`archive/2026-11-07-regression-model-eval/`](archive/2026-11-07-regression-model-eval/), [`archive/2026-11-12-mcp-oauth-tools/`](archive/2026-11-12-mcp-oauth-tools/), [`archive/2026-11-13-agent-memory/`](archive/2026-11-13-agent-memory/), [`archive/2026-11-18-agent-gaurdrails/`](archive/2026-11-18-agent-gaurdrails/). Architecture rationale: [`docs/architecture_proposal.md`](../docs/architecture_proposal.md). Course/phase guides live in their archives (do not load unless asked).
+Standing decisions that still constrain work. Completed-iteration snapshots: [`archive/2026-07-29-monorepo-ai-frontend/`](archive/2026-07-29-monorepo-ai-frontend/), [`archive/2026-08-28-supplier-directory/`](archive/2026-08-28-supplier-directory/), [`archive/2026-08-28-staff-auth/`](archive/2026-08-28-staff-auth/), [`archive/2026-08-31-error-handling/`](archive/2026-08-31-error-handling/), [`archive/2026-09-04-bullet-proof/`](archive/2026-09-04-bullet-proof/), [`archive/2026-09-18-inventory-api/`](archive/2026-09-18-inventory-api/), [`archive/2026-09-18-inventory-backoffice-ui/`](archive/2026-09-18-inventory-backoffice-ui/), [`archive/2026-09-23-docker-compose/`](archive/2026-09-23-docker-compose/), [`archive/2026-09-23-web-vitals/`](archive/2026-09-23-web-vitals/), [`archive/2026-09-24-serialization/`](archive/2026-09-24-serialization/), [`archive/2026-09-30-caching-optimisation/`](archive/2026-09-30-caching-optimisation/), [`archive/2026-10-14-telemetry/`](archive/2026-10-14-telemetry/), [`archive/2026-10-21-data-pipeline/`](archive/2026-10-21-data-pipeline/), [`archive/2026-11-04-background-processes/`](archive/2026-11-04-background-processes/), [`archive/2026-11-04-message-queue/`](archive/2026-11-04-message-queue/), [`archive/2026-11-05-sales-forecast-model/`](archive/2026-11-05-sales-forecast-model/), [`archive/2026-11-07-regression-model-eval/`](archive/2026-11-07-regression-model-eval/), [`archive/2026-11-12-mcp-oauth-tools/`](archive/2026-11-12-mcp-oauth-tools/), [`archive/2026-11-13-agent-memory/`](archive/2026-11-13-agent-memory/), [`archive/2026-11-18-agent-gaurdrails/`](archive/2026-11-18-agent-gaurdrails/), [`archive/2026-11-27-milestone-9-part-1/`](archive/2026-11-27-milestone-9-part-1/), [`archive/2026-11-30-milestone-9-part-2/`](archive/2026-11-30-milestone-9-part-2/). Architecture rationale: [`docs/architecture_proposal.md`](../docs/architecture_proposal.md). Course/phase guides live in their archives (do not load unless asked).
 
 ## Adopted
 
@@ -150,6 +150,28 @@ Standing decisions that still constrain work. Completed-iteration snapshots: [`a
 | Durable traces and checkpoints omit `incident_id` | The live turn can still route on the id. The stored row keeps route and tool outcome |
 | Guard events are a local JSONL file, not an HTTP route | Counts are by guard and category. The file is gitignored and contains no staff text |
 | The staff knowledge page calls `POST /agent/query` | The older knowledge route stays available to direct callers and is not the staff entry |
+| RFP PDFs resolve from the repo root (`parents[3]` of `app/main.py`) as `data/raw/<ticket_id>.pdf` | Compose WORKDIR is `/app/services/api`; a cwd-relative `data/raw` would hit the SQLite directory. Backend and worker both mount `./data/raw:/app/data/raw` |
+| Git ignores `data/raw/*.pdf` only | `healthcore_sales.csv` and the raw-data READMEs stay tracked. Existing telemetry and `*.tmp.*` ignores stay |
+| RFP upload cap is 10 MiB | Checked from `Content-Length` and a streaming byte counter. Tests inject a tiny cap so they do not allocate 10 MiB |
+| RFP tables are created by the existing `init_db()` | No Alembic. `created_by_user_id` is `str(TinyDB id)`, matching inventory `user_uuid` |
+| RFP privacy lives in `data/pipelines/rfp_intake/privacy.py` | `app/agent/privacy.py` refuses clinical memory text and would discard a legitimate occupational-health RFP |
+| Any signed-in active user can list and read RFP tickets | Existing staff routes are not owner-scoped. The creator id is stored for audit |
+| RFP Celery task is `app.tasks.rfp_intake` on the existing app | One queue. `not_an_rfp` and `phi_detected` are successful task results and do not enter `dead_letter_tasks` |
+| RFP model calls use `LLM_API_KEY`, `LLM_BASE_URL`, and `GENERATION_MODEL_ID` from `data/pipelines/rfp_intake/` | The worker does not mount `data/process`. Tests inject a fake client |
+| `markitdown==0.0.1a3` belongs to `services/api` and `requirements.txt` | Current `markitdown[pdf]` pulls `onnxruntime`, which has no wheel for this Mac's x86_64 platform. 0.0.1a3 converts PDFs through pdfminer and installs here. It is not added to `scripts/requirements.txt` |
+| Readability is calculated in `data/pipelines/rfp_intake/metadata.py` | `textstat` installs a top-level `tests` package that shadows `services/api/tests`. The three scores use the standard formulas and a small syllable count |
+| Part 2 attempt history is a new `rfp_section_evaluation` table | `create_all` creates a missing table and does not add columns to existing tables. Draft text stays in the reserved `draft_content` column |
+| Part 2 readiness is derived from status and `processing_state` | `task_id` and `outcome_reason_code` remain the Part 1 record. Ready means `succeeded` plus `under_evaluation` or `needs_human_review` |
+| Part 2 readability passes at Flesch Reading Ease 40 | The briefing gives no numeric threshold. Empty or short text fails |
+| Each department gets three generation attempts | Attempt 1 is the first draft. Attempts 2 and 3 use the previous safe feedback. There is no fourth generation |
+| Part 2 does not retrieve from Qdrant | The indexed corpus is clinic policy, not proposal or BAA language |
+| Part 2 starts only from an explicit route | Intake does not enqueue generation |
+| Part 3 versions live in new tables | `init_db()` cannot add columns, and Part 2 attempt rows stay capped at three |
+| Part 3 revisions call `generate_section` and the evaluators for one department | `persist_response()` would move the ticket back to a Part 2 status |
+| RFP approval checkpoints use a separate SQLite file | The installed saver is `SqliteSaver`. API and worker already share `services/api/data`. The agent checkpoint file stays separate |
+| Capacity comparison uses Part 3 case integers | Part 2 stores `covered_population` only. Tom's choice does not rewrite that metadata field |
+| Approver identity is `str(TinyDB user id)` | Profile name and the `admin` or `manager` role do not grant a department decision |
+| A capacity action revises the named other department | `add_capacity_assumption` revises Clinical and `reduce_proposed_population` revises Revenue. An approved sibling touched by the new conflict is reopened |
 
 ## Rejected (for now)
 
@@ -192,6 +214,10 @@ Standing decisions that still constrain work. Completed-iteration snapshots: [`a
 | A knowledge graph or fine-tune for these memories | The facts are short scoped statements that must be expired and revoked | Not for this milestone |
 | Clinic-wide or country-wide memory | The auth model cannot prove clinic membership | If Compliance defines that authorization |
 | Celery cleanup for agent memory | Nightly export stays off Beat, and memory cleanup must stay testable in-process | If a later ticket owns a scheduler |
+| Owner-scoped RFP tickets | Current staff APIs allow any signed-in user to read shared operational records | If Compliance requires per-user ticket isolation |
+| Reusing `validate_memory_text` as the RFP gate | Its clinical patterns reject institutional service requests | Never for RFP intake |
+| Alembic for the RFP tables | This repo creates SQLModel tables in `init_db()` | If a later ticket owns migrations |
+| A second queue framework for RFP intake | Celery and Redis already run the worker | Never for Part 1 |
 
 ## Still provisional
 

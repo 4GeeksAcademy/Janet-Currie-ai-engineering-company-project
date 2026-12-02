@@ -2,16 +2,13 @@
 
 ## Goal
 
-Add a fail-closed protection harness around the Part 1 staff agent so it serves as the HealthCore compliance assistant. Check each turn before RAG, MCP, answer generation, and memory side effects. Release every answer through one output check. The handoff is archived at [`archive/2026-11-18-agent-gaurdrails/agent-gaurdrails-context.md`](archive/2026-11-18-agent-gaurdrails/agent-gaurdrails-context.md). Part 1 memory stays as built.
+Milestone 9 Part 3: named department owners approve the current Part 2 drafts, conflicts follow the fixed arbiters, and one final proposal is stored on the same ticket. The contract is [`milestone-9-part-3-context.md`](../milestone-9-part-3-context.md). Parts 1 and 2 stay archived.
 
 ## Scope (this iteration)
 
-- Screen `POST /agent/query` before memory confirmation, retrieval, and the incident tool. Restricted turns return a fixed template and do not call those downstream steps.
-- Keep the Part 1 contract: `{ "answer", "run_id", "conversation_id", "memory_proposal" }`, user-owned confirm-before-save, and the memory privacy gate.
-- Use an agent-only compliance system message. `POST /knowledge/query` keeps the coordinator prompt and its current contract. The staff page calls the agent.
-- Do not add compliance policy documents. Missing evidence tells staff to contact Compliance. Tests use labeled synthetic fixtures.
-- Durable checkpoints and traces still omit question and answer text, and they no longer store an incident id.
-- Record sanitized block and redirect events. A local command prints session counts. No new HTTP report route.
+- Start from a Part 2-ready ticket. Readiness stays the existing status plus `processing_state == "succeeded"`. New Part 3 rows live in new tables created by `init_db()`.
+- Three interruptible approval branches use a dedicated SQLite checkpointer. Revisions call the existing single-section generator and evaluators. The Part 2 draft column and attempt history stay the Part 2 record.
+- The same `/backoffice/rfp` page shows owner decisions, arbitration, and the final document.
 
 ## Scope (standing)
 
@@ -42,7 +39,7 @@ HealthCore: 12 outpatient clinics (US + UK), ~200 staff, ~$28M revenue.
 
 Staff UI is `uis/web` (port 3001), not `uis/backoffice`. FastAPI lives at `services/api`. Browser API calls use `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`.
 
-Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai-frontend/` through `archive/2026-11-18-agent-gaurdrails/`.
+Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai-frontend/` through `archive/2026-11-30-milestone-9-part-2/`.
 
 ## Relevant files
 
@@ -53,5 +50,11 @@ Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai
 | `memory-bank/implementation-memory/index.md` | Durable implementation catalog |
 | `archive/2026-11-13-agent-memory/agent-memory-context.md` | Archived agent-memory handoff |
 | `archive/2026-11-18-agent-gaurdrails/agent-gaurdrails-context.md` | Archived harness handoff |
-| `services/api/app/agent/` | Support agent, harness, privacy gate, and memory store |
+| `services/api/app/agent/` | Support agent, harness, privacy gate, and memory store. Do not add RFP nodes |
 | `uis/web/src/components/KnowledgeAssistant.tsx` | Staff entry for the compliance agent |
+| `archive/2026-11-30-milestone-9-part-2/milestone-9-part-2-context.md` | Archived Part 2 contract |
+| `archive/2026-11-27-milestone-9-part-1/milestone-9-part-1-context.md` | Archived Part 1 contract |
+| `data/pipelines/rfp_intake/` | Intake graph and Part 2 response graph |
+| `services/api/app/rfp/` | Ticket persistence and upload orchestration |
+| `uis/web/src/app/(protected)/backoffice/rfp/page.tsx` | Staff RFP page, including Part 3 approval |
+| `milestone-9-part-3-context.md` | Part 3 contract plus this checkout's alignment notes |
