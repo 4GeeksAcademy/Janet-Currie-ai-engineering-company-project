@@ -2,7 +2,7 @@
 
 ## Goal
 
-Milestone 10 Part 2 is archived at [`archive/2026-12-02-milestone-10-part-2/milestone-10-part-2-context.md`](archive/2026-12-02-milestone-10-part-2/milestone-10-part-2-context.md). The next brief is the empty [`OWASP1-context.md`](../OWASP1-context.md).
+Milestone 10 Part 2 is archived at [`archive/2026-12-02-milestone-10-part-2/milestone-10-part-2-context.md`](archive/2026-12-02-milestone-10-part-2/milestone-10-part-2-context.md). The active brief is [`OWASP1-context.md`](../OWASP1-context.md): an OWASP Top 10:2021 audit of the existing apps, with fixes only for confirmed criticals. SOAP signing, patient notification, cross-clinic referral, and the NIST project are out of scope.
 
 ## Scope (this iteration)
 
@@ -69,7 +69,8 @@ Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai
 | `archive/2026-12-02-milestone-9-part-3/milestone-9-part-3-context.md` | Archived Part 3 contract |
 | `archive/2026-12-02-milestone-10-part-1/milestone-10-part-1-context.md` | Archived Part 1 SSE contract |
 | `archive/2026-12-02-milestone-10-part-2/milestone-10-part-2-context.md` | Archived Part 2 WebSocket contract |
-| `OWASP1-context.md` | Empty context file for the next iteration |
+| `OWASP1-context.md` | OWASP Top 10:2021 audit and remediation brief |
+| `docs/security/owasp/` | Audit report, baseline, inventory, hardening, and evidence |
 | `services/api/app/agent/chat/` | Session transcript, release holdback, and socket coordinator |
 | `docs/milestone-10/part-2/websocket-chat-design.md` | WebSocket design answers |
 | `services/api/app/notifications/` | Arrival journal, DTO, and stream |

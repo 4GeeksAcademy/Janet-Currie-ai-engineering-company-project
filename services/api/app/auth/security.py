@@ -62,6 +62,7 @@ def decode_token(token: str) -> dict[str, Any]:
             config.secret_key(),
             algorithms=[ALGORITHM],
             audience=os.getenv("HEALTHCORE_TOKEN_AUDIENCE", TOKEN_AUDIENCE),
+            issuer=os.getenv("HEALTHCORE_TOKEN_ISSUER", TOKEN_ISSUER),
         )
     except JWTError as exc:
         raise HTTPException(

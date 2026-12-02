@@ -2,7 +2,7 @@
 
 ## Current state
 
-Working branch is `OWASP`. The Part 2 contract is archived, and `OWASP1-context.md` is empty. Live model streams stay unverified until `LLM_API_KEY`, `LLM_BASE_URL`, and `GENERATION_MODEL_ID` are set.
+Working branch is `OWASP`. The OWASP Top 10:2021 report is in `docs/security/owasp/OWASP_REPORT.md`. Two Compose publication criticals are fixed in the working tree. Host SSH, firewall, TLS, and container `USER` stay blocked. Live model streams stay unverified until `LLM_API_KEY`, `LLM_BASE_URL`, and `GENERATION_MODEL_ID` are set.
 
 ## Completed (standing)
 
@@ -141,4 +141,14 @@ python3 data/pipelines/pipeline.py
 docker compose up --build
 ```
 
-Last updated: 2026-12-02. The Part 2 contract is archived and `OWASP1-context.md` is empty.
+## OWASP audit validation
+
+- Before the Compose and issuer edits, `uv run pytest tests/test_owasp_exposure.py tests/test_owasp_token.py tests/test_owasp_injection.py -q --tb=short` from `services/api` failed 4 and passed 2. Published ports included `6333:6333`, `6379:6379`, and `5555:5555`. A wrong-issuer token was accepted.
+- After the edits, the same files plus `tests/test_tokens.py`, `tests/test_reset_password.py`, and `tests/test_users.py` passed: 31 passed in 100.85s, exit 0.
+- `uv run pytest tests/test_agent_chat.py tests/test_rfp_notifications.py tests/test_serialization_audit.py -q --tb=line` passed: 27 passed, 1 existing Starlette deprecation warning, in 143.63s, exit 0.
+- Staff header Jest: 2 passed. `npm run typecheck` exit 0 for the website and the staff app. Dev servers on ports 3001 and 3000 returned the four security headers, then those servers were stopped.
+- `npm audit --offline` (npm 11.13.0) exit 0, 733 dependencies, zero advisories. The online audit did not return.
+- `uvx pip-audit -r services/api/requirements.txt` exit 1. See `docs/security/owasp/evidence/dependency-audit.md`.
+- Not run: Docker build, live Compose ping, MCP pytest, production builds, browser header capture, host firewall.
+
+Last updated: 2026-12-02. OWASP report, baseline, and remediation notes are in `docs/security/owasp/`.

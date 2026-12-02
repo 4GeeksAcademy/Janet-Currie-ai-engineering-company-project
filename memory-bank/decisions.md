@@ -243,6 +243,20 @@ Standing decisions that still constrain work. Completed-iteration snapshots: [`a
 | LangGraph `interrupt()` as the stop control | That pauses for a person. This stop closes the model HTTP stream | Never for this chat |
 | Splitting a finished answer into fake tokens | That does not cancel the model and does not satisfy live streaming | Never for this chat |
 
+## OWASP audit
+
+| Decision | Rationale |
+|----------|-----------|
+| Edition is OWASP Top 10:2021 | The HealthCore brief names A02 and A05 with those 2021 titles |
+| `GET /users` stays available to any signed-in user | Existing auth tests require that staff directory. It is not treated as a critical access-control bug |
+| Redis and Qdrant host ports bind to loopback; Flower is not published and its unauthenticated API flag is removed | Those services are reachable from the Compose network by DNS. The host publications in the baseline file were the exposure |
+| UI Compose service does not load the root env file | The staff and public apps only read `NEXT_PUBLIC_*` values, which Compose already interpolates |
+| Container `USER` is unchanged until an image build proves the unprivileged user can write mounted data | A guessed user would break the `.venv` volume and bind mounts without a runtime check |
+| No content security policy in this pass | A strict policy can block the staff app, SSE, and the WebSocket before it is tested |
+| Issuer is required when an access token is decoded | Tokens already set `iss`. Decode checked audience and rejected reset tokens, and did not require the issuer |
+| NIST work is not part of this branch | The brief separates that project |
+| python-jose PYSEC-2026-4298 is not an application critical | `decode_token` uses the shared secret and `algorithms=["HS256"]`. The advisory needs a DER public key. No patched release was listed |
+
 ## Still provisional
 
 - Exact OAuth scope matrix and first write endpoint ordering (proposal §10).

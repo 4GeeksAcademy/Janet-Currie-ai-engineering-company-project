@@ -1,5 +1,14 @@
 # Spec — Active iteration
 
+## OWASP Top 10:2021 audit
+
+1. Inventory the real apps and record SOAP signing, patient notification, and cross-clinic referral as unavailable.
+2. Capture a local baseline before changing ports, images, or auth checks. Host SSH and firewall stay blocked without a deployment server.
+3. Assess all ten 2021 categories in the frontend, backend, and agent lanes.
+4. Fix confirmed criticals in place and retest them. Do not invent findings to reach a count of two.
+5. Show a direct and a retrieved prompt-injection case with the synthetic sentinel `FORBIDDEN_TEST_SECRET`.
+6. The report lives in `docs/security/owasp/`.
+
 ## Milestone 10 Part 2 requirements
 
 1. The existing Compliance assistant streams on `/knowledge`. Prompts, routing, tools, corpus, and confirm-before-save memory stay. `POST /agent/query` and `POST /knowledge/query` stay.
@@ -107,6 +116,7 @@
 ## Acceptance criteria
 
 - [x] Required memory-bank files exist at `memory-bank/` root.
+- [x] OWASP Top 10:2021 report, inventory, baseline, and remediation notes exist under `docs/security/owasp/`. Host SSH and firewall remain blocked.
 - [x] Completed iterations archived: `2026-07-29-monorepo-ai-frontend`, `2026-08-28-supplier-directory`, `2026-08-28-staff-auth`, `2026-08-31-error-handling`, `2026-09-04-bullet-proof`, `2026-09-18-inventory-api`, `2026-09-18-inventory-backoffice-ui`, `2026-09-23-docker-compose`, `2026-09-23-web-vitals`, `2026-09-24-serialization`, `2026-09-30-caching-optimisation`, `2026-10-14-telemetry`, `2026-10-21-data-pipeline`, `2026-11-04-background-processes`, `2026-11-04-message-queue`, `2026-11-05-sales-forecast-model`, `2026-11-07-regression-model-eval`, `2026-11-12-mcp-oauth-tools`, `2026-11-13-agent-memory`, `2026-11-18-agent-gaurdrails`, `2026-11-27-milestone-9-part-1`, `2026-11-30-milestone-9-part-2`, `2026-12-02-milestone-9-part-3`, `2026-12-02-milestone-10-part-1`, `2026-12-02-milestone-10-part-2`.
 - [x] Project `AGENTS.md` points at the global memory-bank file names.
 - [x] AUTH-088 / API-042 / FE-019 implemented; results in [`TESTING.md`](../TESTING.md).
