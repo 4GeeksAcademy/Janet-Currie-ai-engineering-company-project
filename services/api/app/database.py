@@ -44,6 +44,7 @@ def reset_engine() -> None:
 
 
 def init_db() -> None:
+    from app.incidents import models as _incident_models  # noqa: F401
     from app.inventory import models as _models  # noqa: F401
     from app.notifications import models as _notification_models  # noqa: F401
     from app.rfp import models as _rfp_models  # noqa: F401

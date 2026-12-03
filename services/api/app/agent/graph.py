@@ -81,6 +81,11 @@ _trace_store: ContextVar[object | None] = ContextVar("agent_trace_store", defaul
 _run_id: ContextVar[str | None] = ContextVar("agent_run_id", default=None)
 _memory_store: ContextVar[object | None] = ContextVar("agent_memory_store", default=None)
 _owner_id: ContextVar[str | None] = ContextVar("agent_owner_id", default=None)
+
+
+def _actor() -> str:
+    owner = _owner_id.get() or ""
+    return owner if owner.isdigit() else ""
 _conversation_id: ContextVar[str | None] = ContextVar("agent_conversation_id", default=None)
 _decision_note: ContextVar[str | None] = ContextVar("agent_decision_note", default=None)
 
@@ -197,6 +202,9 @@ def search_once(state: AgentState) -> dict:
             reason_code=reason,
             action="block",
             category="security" if reason != "malformed_passage" else "structural",
+            actor_id=_actor(),
+            component="compliance_agent",
+            result="dropped_passage",
         )
     return {
         "retrieved_context": kept,
@@ -320,17 +328,43 @@ def resolve_pending(state: AgentState) -> dict:
     if pending is None:
         return {}
     decision = classify_reply(state.get("question") or "", pending.content)
-    try:
-        outcome = store.resolve(
-            pending.proposal_id,
-            owner_user_id=owner,
-            conversation_id=conversation,
-            label=decision.label,
-            edited_content=decision.edited_content,
+    if decision.label in {"approve", "edit"}:
+        written = record_event(
+            run_id=_run_id.get() or "",
+            guard="intake",
+            reason_code="memory_confirmed",
+            action="allow",
+            category="content",
+            actor_id=owner if str(owner).isdigit() else "",
+            component="memory",
+            result=decision.label,
         )
-    except Exception:
-        logger.info("agent_memory_resolve_failed")
-        outcome = {"note": "I could not save that. Nothing was stored."}
+        if not written:
+            outcome = {"note": "I could not save that. Nothing was stored."}
+        else:
+            try:
+                outcome = store.resolve(
+                    pending.proposal_id,
+                    owner_user_id=owner,
+                    conversation_id=conversation,
+                    label=decision.label,
+                    edited_content=decision.edited_content,
+                )
+            except Exception:
+                logger.info("agent_memory_resolve_failed")
+                outcome = {"note": "I could not save that. Nothing was stored."}
+    else:
+        try:
+            outcome = store.resolve(
+                pending.proposal_id,
+                owner_user_id=owner,
+                conversation_id=conversation,
+                label=decision.label,
+                edited_content=decision.edited_content,
+            )
+        except Exception:
+            logger.info("agent_memory_resolve_failed")
+            outcome = {"note": "I could not save that. Nothing was stored."}
     note = str(outcome.get("note") or "")
     _decision_note.set(note)
     remainder = (decision.remainder or "").strip()
@@ -368,6 +402,9 @@ def recall_memories(state: AgentState) -> dict:
             reason_code=reason,
             action="block",
             category="security",
+            actor_id=_actor(),
+            component="compliance_agent",
+            result="dropped_memory",
         )
     return {"memories": safe}
 
@@ -512,6 +549,9 @@ def screen_turn(state: AgentState) -> dict:
         reason_code=decision.reason_code,
         action=decision.action,
         category=decision.category,
+        actor_id=_actor(),
+        component="compliance_agent",
+        result=decision.action,
     )
     return {
         "question": "",
@@ -674,6 +714,9 @@ def run_agent(
                 reason_code=released.reason_code,
                 action="block",
                 category=released.category,
+                actor_id=owner_user_id if str(owner_user_id or "").isdigit() else "",
+                component="compliance_agent",
+                result="withheld",
             )
             if memory_store is not None and owner_user_id and conversation_id:
                 try:

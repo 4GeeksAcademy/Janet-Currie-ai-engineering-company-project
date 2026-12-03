@@ -36,6 +36,7 @@ describe("messageForStatus", () => {
     expect(messageForStatus(403)).toBe("You do not have permission to do that.");
     expect(messageForStatus(404)).toBe("We could not find that resource.");
     expect(messageForStatus(422)).toBe("Please check the highlighted fields and try again.");
+    expect(messageForStatus(429)).toBe("The assistant is busy. Please wait a minute and try again.");
     expect(messageForStatus(500)).toBe("Something went wrong on our side. Please try again.");
   });
 

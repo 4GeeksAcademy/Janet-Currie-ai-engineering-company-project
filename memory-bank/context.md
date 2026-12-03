@@ -2,7 +2,9 @@
 
 ## Goal
 
-Milestone 10 Part 2: live Compliance chat on the existing `/knowledge` page. Staff see model deltas, can redirect a reply, and restore the same session. The contract is [`milestone-10-part-2-context.md`](../milestone-10-part-2-context.md). Part 1 SSE stays as shipped.
+The active build is the staff incident manager in [`docs/incidents/incident-manager.md`](../docs/incidents/incident-manager.md). Historical CSV rows are seeded into SQLModel. The analyzer upload stays a legacy page and does not write manager rows.
+
+The OWASP brief is archived at [`archive/2026-12-02-owasp-top-10/OWASP1-context.md`](archive/2026-12-02-owasp-top-10/OWASP1-context.md). The NIST brief is archived at [`archive/2026-12-02-nist-security-practices/nist-context.md`](archive/2026-12-02-nist-security-practices/nist-context.md). The reports stay in [`docs/security/owasp/`](../docs/security/owasp/) and [`docs/security/nist/`](../docs/security/nist/). SOAP signing, patient notification, and cross-clinic referral stay out of scope.
 
 ## Scope (this iteration)
 
@@ -48,7 +50,7 @@ HealthCore: 12 outpatient clinics (US + UK), ~200 staff, ~$28M revenue.
 
 Staff UI is `uis/web` (port 3001), not `uis/backoffice`. FastAPI lives at `services/api`. Browser API calls use `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`.
 
-Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai-frontend/` through `archive/2026-12-02-milestone-10-part-1/`.
+Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai-frontend/` through `archive/2026-12-02-owasp-top-10/` and `archive/2026-12-02-nist-security-practices/`.
 
 ## Relevant files
 
@@ -68,7 +70,11 @@ Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai
 | `uis/web/src/app/(protected)/backoffice/rfp/page.tsx` | Staff RFP page, including Part 3 approval |
 | `archive/2026-12-02-milestone-9-part-3/milestone-9-part-3-context.md` | Archived Part 3 contract |
 | `archive/2026-12-02-milestone-10-part-1/milestone-10-part-1-context.md` | Archived Part 1 SSE contract |
-| `milestone-10-part-2-context.md` | Part 2 WebSocket chat contract |
+| `archive/2026-12-02-milestone-10-part-2/milestone-10-part-2-context.md` | Archived Part 2 WebSocket contract |
+| `archive/2026-12-02-owasp-top-10/OWASP1-context.md` | Archived OWASP Top 10:2021 brief |
+| `archive/2026-12-02-nist-security-practices/nist-context.md` | Archived NIST six-function brief |
+| `docs/security/nist/` | Input map, inventory, report, runbooks, and evidence |
+| `docs/security/owasp/` | Audit report, baseline, inventory, hardening, and evidence |
 | `services/api/app/agent/chat/` | Session transcript, release holdback, and socket coordinator |
 | `docs/milestone-10/part-2/websocket-chat-design.md` | WebSocket design answers |
 | `services/api/app/notifications/` | Arrival journal, DTO, and stream |

@@ -61,6 +61,7 @@ export function messageForStatus(status: number): string {
   if (status === 404) return "We could not find that resource.";
   if (status === 409) return "That record already exists.";
   if (status === 422) return "Please check the highlighted fields and try again.";
+  if (status === 429) return "The assistant is busy. Please wait a minute and try again.";
   if (status >= 500) return "Something went wrong on our side. Please try again.";
   return "Something went wrong. Please try again.";
 }

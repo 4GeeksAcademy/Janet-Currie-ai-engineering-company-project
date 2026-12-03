@@ -14,6 +14,7 @@ from app.celery_app import (
     configure_celery,
     require_redis_url,
 )
+from app.agent.quota import staff_actor
 from app.jobs.job_runner import sanitize_error
 from app.rfp.approval_repository import set_progress
 from app.rfp.approval_service import run_finalize, run_resume, run_start
@@ -23,6 +24,15 @@ from app.tasks.store import record_exhausted_failure
 from pipelines.rfp_intake.approval_contract import ApprovalError, Part3Rejected
 
 logger = logging.getLogger("healthcore.rfp")
+
+
+def _owner(ticket_id: str) -> str:
+    from app.rfp.repository import get_ticket
+
+    ticket = get_ticket(ticket_id)
+    if ticket is None:
+        return ""
+    return str(ticket.created_by_user_id)
 
 TASK_NAME_START = "app.tasks.rfp_approval.start_rfp_approval"
 TASK_NAME_RESUME = "app.tasks.rfp_approval.resume_rfp_approval"
@@ -52,7 +62,8 @@ def _dlq(task_id: str, task_name: str, attempt_number: int, error: str) -> None:
 )
 def start_rfp_approval(self, ticket_id: str) -> dict[str, Any]:
     try:
-        return run_start(ticket_id)
+        with staff_actor(_owner(ticket_id)):
+            return run_start(ticket_id)
     except (Part3Rejected, ApprovalError) as exc:
         set_progress(ticket_id, processing_state="failed")
         logger.info("rfp_approval_start_stopped ticket_id=%s", ticket_id)
@@ -79,7 +90,8 @@ def start_rfp_approval(self, ticket_id: str) -> dict[str, Any]:
 )
 def resume_rfp_approval(self, ticket_id: str, department_id: str, approval_event_id: str) -> dict[str, Any]:
     try:
-        return run_resume(ticket_id, department_id, approval_event_id)
+        with staff_actor(_owner(ticket_id)):
+            return run_resume(ticket_id, department_id, approval_event_id)
     except (Part3Rejected, ApprovalError) as exc:
         set_progress(ticket_id, processing_state="succeeded")
         logger.info("rfp_approval_resume_stopped ticket_id=%s department_id=%s", ticket_id, department_id)
@@ -104,7 +116,8 @@ def resume_rfp_approval(self, ticket_id: str, department_id: str, approval_event
 )
 def finalize_rfp_document(self, ticket_id: str) -> dict[str, Any]:
     try:
-        return run_finalize(ticket_id)
+        with staff_actor(_owner(ticket_id)):
+            return run_finalize(ticket_id)
     except (Part3Rejected, ApprovalError):
         logger.info("rfp_approval_finalize_waiting ticket_id=%s", ticket_id)
         return {"ticket_id": ticket_id, "status": "waiting_for_approval"}

@@ -1,0 +1,18 @@
+# Risk register
+
+Priorities: **P0** can spend model budget or release protected text. **P1** is a known gap with a containment already in place. **P2** is governance or deployment work. Timing below is the next owner, not a deadline.
+
+| Id | Component | Scenario | Priority | Current control | Gap and mitigation | Owner |
+|----|-----------|----------|----------|-----------------|--------------------|-------|
+| HC-N-01 | rfp-worker | Intake, drafts, and approval revisions each spend one staff model call | Closed | `live_complete` consumes the shared staff budget before HTTP. A denied call does not leave the process | The ticket owner is bound in the intake, response, and approval tasks | Technology |
+| HC-N-02 | knowledge-helper | `POST /knowledge/query` used to return model text without the harness | Closed | `guarded_query` screens the question, drops unsafe passages, and runs `release_answer` | Keep new knowledge answers on this function | Claire Whitfield, with Technology |
+| HC-N-03 | guard-log | A read-only answer still returns when the log cannot be appended | P1 | Confirm-before-save already fails closed. `record_event` returns false | Add a log-health check. Do not block the read-only answer | Technology, with Compliance |
+| HC-N-04 | respond | The runbook has roles and no mailbox | P2 | [incident-response.md](incident-response.md) names Compliance and Technology | Name the internal mailbox before live use. Do not send a regulator message from this repo | Compliance |
+| HC-N-05 | recover | No tested restore of the corpus, Qdrant, or the API process | P1 | Temp guard-log copy is read back by `summary()`. Real checkpoints are not restored | Name a non-production backup location before a broader drill | Technology |
+| HC-N-06 | quota | Two processes share the budget only when they use the same quota file | P1 | Default file is `services/api/data/agent_quota.json`. The API and worker both mount `services/api`. Redis is not the quota store | Keep `AGENT_QUOTA_PATH` on that shared volume | Technology |
+| HC-N-07 | agreements | Model and mail agreement status is unknown | P2 | Keys stay in the environment and are not treated as agreements | Record BAA/DPA status before clinic data is sent | Technology, with Compliance |
+| HC-N-08 | containers | Running API, worker, Flower, Qdrant, and Redis processes are root | P2 | Checked 2026-12-02 with `docker exec id`. Each returned uid 0. The Dockerfiles have no `USER` | Add `USER` only after a build shows the mounts stay writable | Technology |
+| HC-N-09 | host | The firewall is off, SSH listens on every interface, and the API is plain HTTP | P2 | Checked 2026-12-02. Firewall state 0. Port 22 answers `SSH-2.0-OpenSSH_9.9`. Port 8000 is HTTP. The compose file binds Redis and Qdrant to `127.0.0.1` and does not publish Flower. The running containers still publish `0.0.0.0:5555`, `0.0.0.0:6333`, and `0.0.0.0:6379`, and localhost requests to those ports succeeded | Recreate the stack from the current compose file, then decide the firewall and SSH exposure with an administrator | Technology |
+| HC-N-10 | clinical | SOAP sign, patient notification, and cross-clinic share do not exist | P1 | No route to sign, notify, or share. Future gates are in the inventory | Build the server-side human gate before any of those actions exist | Clinical Operations. Technical maintainer unconfirmed |
+
+OWASP items that remain open are still listed in [../owasp/remediation.md](../owasp/remediation.md). They are not re-scored here. The two application criticals from that audit, Flower publication and Redis publication, stay fixed in `docker-compose.yml`.

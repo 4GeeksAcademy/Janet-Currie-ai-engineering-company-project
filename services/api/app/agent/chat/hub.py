@@ -15,6 +15,7 @@ from app.agent.chat.stream import GenerationHandle
 from app.agent.graph import ANSWER_UNAVAILABLE, NOT_CONFIGURED, SEARCH_UNAVAILABLE, run_agent
 from app.agent.guard_events import record_event
 from app.agent.harness import screen_question
+from app.agent.quota import BUSY_MESSAGE, UNAVAILABLE_MESSAGE, QuotaUnavailable, quota
 from pipelines.rag import GenerationCancelled
 from process.rag import QUESTION_MAX_CHARS, normalize_text
 
@@ -35,6 +36,7 @@ _ERRORS = {
     "cleanup_failed": "The previous reply could not be stopped.",
     "generation_failed": "The answer service is unavailable. Please try again.",
     "input_rejected": "I cannot use that question. Please ask a de-identified HealthCore compliance question.",
+    "rate_limited": BUSY_MESSAGE,
 }
 
 
@@ -252,6 +254,25 @@ class ChatHub:
         if room.task is not None and not room.task.done():
             self._error(room, "generation_in_progress")
             return
+        actor_id = str(user["id"])
+        try:
+            decision = quota.consume(actor_id)
+        except QuotaUnavailable:
+            self._error(room, "rate_limited", message=UNAVAILABLE_MESSAGE)
+            return
+        if not decision.allowed:
+            record_event(
+                run_id=room.run_id or "",
+                guard="intake",
+                reason_code="rate_limited",
+                action="block",
+                category="structural",
+                actor_id=actor_id if actor_id.isdigit() else "",
+                component="compliance_chat",
+                result="denied",
+            )
+            self._error(room, "rate_limited")
+            return
         user_message_id = uuid.uuid4().hex
         message_id = uuid.uuid4().hex
         generation_id = uuid.uuid4().hex
@@ -332,6 +353,19 @@ class ChatHub:
         if result.get("status") == "failed":
             self._mark_failed(room, generation_id, message_id, text=result.get("answer") or "")
             return
+        status_name = result.get("status") or ""
+        if status_name in {"grounded", "no_context", "decision_only"}:
+            record_event(
+                run_id=run_id,
+                guard="intake",
+                reason_code="approved_source_used" if status_name == "grounded" else status_name,
+                action="allow",
+                category="content",
+                actor_id=str(user["id"]) if str(user["id"]).isdigit() else "",
+                component="compliance_chat",
+                result=status_name,
+                duration_ms=duration_ms,
+            )
         self._complete(room, result, message_id, generation_id, handle)
 
     def _on_delta(self, room: SessionRoom, generation_id: str, message_id: str, text: str) -> None:

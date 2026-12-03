@@ -96,7 +96,12 @@ export function KnowledgeAssistant({ transport = browserTransport }: { transport
         return;
       }
       if (frame.event === "error") {
-        const message = typeof frame.data.message === "string" ? frame.data.message : "That message could not be used.";
+        const message =
+          frame.data.code === "rate_limited"
+            ? "The assistant is busy. Please wait a minute and try again."
+            : typeof frame.data.message === "string"
+              ? frame.data.message
+              : "That message could not be used.";
         setPhase("ready");
         setError(message);
         if (frame.data.code === "input_rejected" || frame.data.input_retained === false) {

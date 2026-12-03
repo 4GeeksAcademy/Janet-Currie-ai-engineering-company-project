@@ -34,6 +34,10 @@ os.environ["AGENT_MEMORY_PATH"] = AGENT_MEMORY
 _chat_fd, AGENT_CHAT = tempfile.mkstemp(suffix="-agent-chat.sqlite")
 os.close(_chat_fd)
 os.environ["AGENT_CHAT_PATH"] = AGENT_CHAT
+os.environ.setdefault("AGENT_RATE_LIMIT", "1000")
+_quota_fd, AGENT_QUOTA = tempfile.mkstemp(suffix="-agent-quota.json")
+os.close(_quota_fd)
+os.environ["AGENT_QUOTA_PATH"] = AGENT_QUOTA
 _rfp_fd, RFP_CHECKPOINT = tempfile.mkstemp(suffix="-rfp-checkpoints.sqlite")
 os.close(_rfp_fd)
 os.environ["RFP_CHECKPOINT_PATH"] = RFP_CHECKPOINT

@@ -10,6 +10,8 @@ RUN npm ci -w uis/website -w uis/web
 
 COPY uis/website uis/website
 COPY uis/web uis/web
+COPY uis/security-headers.ts uis/security-headers.ts
+COPY src src
 COPY uis/start.sh uis/start.sh
 
 RUN chmod +x uis/start.sh && sed -i 's/\r$//' uis/start.sh
