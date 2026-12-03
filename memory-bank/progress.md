@@ -2,7 +2,7 @@
 
 ## Current state
 
-Working branch is `OWASP`. The active delivery is the NIST practice set in `docs/security/nist/`. The staff budget, the extended guard log, and the six-function report are included in the NIST commit. The OWASP report remains in `docs/security/owasp/`. A 2026-12-03 live chat completion returned HTTP 200. `RAG_MIN_SCORE` is `0.40`, measured on the reloaded policy index: Recall@3 is 9 of 9 and the off-topic question does not match. The API container was restarted and `GET /health` returned 200. It reads `RAG_MIN_SCORE=0.40` and the embedding model. A live knowledge query on 2026-12-02 returned a 357-character cancellation answer. The worker was left running. The Mac firewall is off, SSH is listening on every interface, port 8000 is plain HTTP, and the running containers are root. The running containers still publish Flower, Qdrant, and Redis on `0.0.0.0` even though the compose file does not.
+Working branch is `OWASP`. `OWASP1-context.md` and `nist-context.md` are archived. The reports remain in `docs/security/owasp/` and `docs/security/nist/`. A 2026-12-03 live chat completion returned HTTP 200. `RAG_MIN_SCORE` is `0.40`, measured on the reloaded policy index: Recall@3 is 9 of 9 and the off-topic question does not match. The API container was restarted and `GET /health` returned 200. It reads `RAG_MIN_SCORE=0.40` and the embedding model. A live knowledge query on 2026-12-02 returned a 357-character cancellation answer. The worker was left running. The Mac firewall is off, SSH is listening on every interface, port 8000 is plain HTTP, and the running containers are root. The running containers still publish Flower, Qdrant, and Redis on `0.0.0.0` even though the compose file does not.
 
 ## Next step
 
@@ -17,6 +17,7 @@ The previous P0 items, the RFP worker budget and the knowledge helper harness, a
 - Added the in-process staff budget on `POST /agent/query`, `POST /knowledge/query`, and chat turns that start generation. Defaults are 10 accepted turns per 60 seconds. A second API process would not share it.
 - Extended the guard log with actor, time, result, and an `allow` action. Approve and edit do not save when that audit row cannot be written.
 - Recorded the pre-change input map, the inventory, the six-function report, the risk register, and the runbooks under `docs/security/nist/`.
+- Archived `OWASP1-context.md` at `memory-bank/archive/2026-12-02-owasp-top-10/OWASP1-context.md` and `nist-context.md` at `memory-bank/archive/2026-12-02-nist-security-practices/nist-context.md`.
 - Added `POST /agent/chat/sessions` and `/agent/chat/ws`. The session id is the memory `conversation_id`. Each turn still uses a fresh `run_id` as the graph thread.
 - The chat path streams `iter_model_deltas` and holds the tail until `release_answer` can accept it. `POST /agent/query` still uses the buffered call.
 - The Compliance page shows a transcript, keeps the composer available during a reply, and restores the snapshot before live tokens.

@@ -68,7 +68,7 @@ No PHI checklist for this pass: tests use the sentinel `FORBIDDEN_TEST_SECRET` a
 
 ### Course summaries, not a legal sign-off
 
-Reviewed 2026-12-02 from the course handoff in `nist-context.md`. Primary HHS and ICO pages were not re-fetched for this pass. Compliance has not validated either row.
+Reviewed 2026-12-02 from the course handoff in `memory-bank/archive/2026-12-02-nist-security-practices/nist-context.md`. Primary HHS and ICO pages were not re-fetched for this pass. Compliance has not validated either row.
 
 | | United States | United Kingdom |
 |--|---------------|----------------|

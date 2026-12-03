@@ -2,7 +2,7 @@
 
 ## Goal
 
-Milestone 10 Part 2 is archived at [`archive/2026-12-02-milestone-10-part-2/milestone-10-part-2-context.md`](archive/2026-12-02-milestone-10-part-2/milestone-10-part-2-context.md). The active brief is [`nist-context.md`](../nist-context.md): NIST Cybersecurity Framework practices on the existing Compliance assistant. The OWASP Top 10:2021 audit stays in [`docs/security/owasp/`](../docs/security/owasp/). SOAP signing, patient notification, and cross-clinic referral stay out of scope.
+The OWASP brief is archived at [`archive/2026-12-02-owasp-top-10/OWASP1-context.md`](archive/2026-12-02-owasp-top-10/OWASP1-context.md). The NIST brief is archived at [`archive/2026-12-02-nist-security-practices/nist-context.md`](archive/2026-12-02-nist-security-practices/nist-context.md). The reports stay in [`docs/security/owasp/`](../docs/security/owasp/) and [`docs/security/nist/`](../docs/security/nist/). SOAP signing, patient notification, and cross-clinic referral stay out of scope.
 
 ## Scope (this iteration)
 
@@ -48,7 +48,7 @@ HealthCore: 12 outpatient clinics (US + UK), ~200 staff, ~$28M revenue.
 
 Staff UI is `uis/web` (port 3001), not `uis/backoffice`. FastAPI lives at `services/api`. Browser API calls use `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`.
 
-Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai-frontend/` through `archive/2026-12-02-milestone-10-part-2/`.
+Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai-frontend/` through `archive/2026-12-02-owasp-top-10/` and `archive/2026-12-02-nist-security-practices/`.
 
 ## Relevant files
 
@@ -69,8 +69,8 @@ Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai
 | `archive/2026-12-02-milestone-9-part-3/milestone-9-part-3-context.md` | Archived Part 3 contract |
 | `archive/2026-12-02-milestone-10-part-1/milestone-10-part-1-context.md` | Archived Part 1 SSE contract |
 | `archive/2026-12-02-milestone-10-part-2/milestone-10-part-2-context.md` | Archived Part 2 WebSocket contract |
-| `OWASP1-context.md` | OWASP Top 10:2021 audit and remediation brief |
-| `nist-context.md` | NIST six-function security-practices brief |
+| `archive/2026-12-02-owasp-top-10/OWASP1-context.md` | Archived OWASP Top 10:2021 brief |
+| `archive/2026-12-02-nist-security-practices/nist-context.md` | Archived NIST six-function brief |
 | `docs/security/nist/` | Input map, inventory, report, runbooks, and evidence |
 | `docs/security/owasp/` | Audit report, baseline, inventory, hardening, and evidence |
 | `services/api/app/agent/chat/` | Session transcript, release holdback, and socket coordinator |
