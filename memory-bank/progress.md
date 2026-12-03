@@ -2,7 +2,7 @@
 
 ## Current state
 
-Working branch is `OWASP`. `OWASP1-context.md` and `nist-context.md` are archived. The reports remain in `docs/security/owasp/` and `docs/security/nist/`. A 2026-12-03 live chat completion returned HTTP 200. `RAG_MIN_SCORE` is `0.40`, measured on the reloaded policy index: Recall@3 is 9 of 9 and the off-topic question does not match. The API container was restarted and `GET /health` returned 200. It reads `RAG_MIN_SCORE=0.40` and the embedding model. A live knowledge query on 2026-12-02 returned a 357-character cancellation answer. The worker was left running. The Mac firewall is off, SSH is listening on every interface, port 8000 is plain HTTP, and the running containers are root. The running containers still publish Flower, Qdrant, and Redis on `0.0.0.0` even though the compose file does not.
+Working branch is `OWASP`. `OWASP1-context.md` and `nist-context.md` are archived. The reports remain in `docs/security/owasp/` and `docs/security/nist/`. Docker Compose is serving the website on port 3000, the staff UI on port 3001, and the API on port 8000. A 2026-12-03 live chat completion returned HTTP 200. `RAG_MIN_SCORE` is `0.40`, measured on the reloaded policy index: Recall@3 is 9 of 9 and the off-topic question does not match. The API container was restarted and `GET /health` returned 200. It reads `RAG_MIN_SCORE=0.40` and the embedding model. A live knowledge query on 2026-12-02 returned a 357-character cancellation answer. The worker was left running. The Mac firewall is off, SSH is listening on every interface, port 8000 is plain HTTP, and the running containers are root. Redis and Qdrant now listen on localhost. Flower is still the old container and still publishes port 5555.
 
 ## Next step
 

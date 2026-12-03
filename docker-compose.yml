@@ -12,6 +12,7 @@ services:
     volumes:
       - ./uis/website:/app/uis/website
       - ./uis/web:/app/uis/web
+      - ./uis/security-headers.ts:/app/uis/security-headers.ts
       - ui_root_node_modules:/app/node_modules
       - ui_website_node_modules:/app/uis/website/node_modules
       - ui_web_node_modules:/app/uis/web/node_modules
