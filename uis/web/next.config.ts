@@ -3,9 +3,16 @@ import path from "path";
 
 import { securityHeaders } from "../security-headers";
 
+const healthcoreSrc = path.resolve(__dirname, "../../src");
+
 const nextConfig: NextConfig = {
   experimental: {
     externalDir: true,
+  },
+  turbopack: {
+    resolveAlias: {
+      "@healthcore": healthcoreSrc,
+    },
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
@@ -13,7 +20,7 @@ const nextConfig: NextConfig = {
   webpack: (config) => {
     config.resolve.alias = {
       ...config.resolve.alias,
-      "@healthcore": path.resolve(__dirname, "../../src"),
+      "@healthcore": healthcoreSrc,
     };
     return config;
   },
