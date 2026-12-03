@@ -13,7 +13,7 @@ from tests.helpers import auth_header, client
 
 
 def test_signed_in_question_returns_only_the_answer(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(knowledge, "query", lambda _question: "Private-pay patients may owe 50 USD.")
+    monkeypatch.setattr(knowledge, "guarded_query", lambda _question: "Private-pay patients may owe 50 USD.")
     response = client.post(
         "/knowledge/query",
         json={"question": "Is there a charge for cancelling 12 hours in advance?"},
@@ -50,7 +50,7 @@ def test_search_and_answer_failures_stay_sanitized(monkeypatch: pytest.MonkeyPat
     def search_down(_question: str) -> str:
         raise RetrievalUnavailableError("http://qdrant:6333 secret")
 
-    monkeypatch.setattr(knowledge, "query", search_down)
+    monkeypatch.setattr(knowledge, "guarded_query", search_down)
     search_response = client.post(
         "/knowledge/query",
         json={"question": "Do Georgia clinics accept Medicaid?"},
@@ -65,7 +65,7 @@ def test_search_and_answer_failures_stay_sanitized(monkeypatch: pytest.MonkeyPat
     def writer_down(_question: str) -> str:
         raise GenerationUnavailableError("model timeout at https://models.example")
 
-    monkeypatch.setattr(knowledge, "query", writer_down)
+    monkeypatch.setattr(knowledge, "guarded_query", writer_down)
     writer_response = client.post(
         "/knowledge/query",
         json={"question": "Do Georgia clinics accept Medicaid?"},
@@ -82,7 +82,7 @@ def test_missing_configuration_is_sanitized(monkeypatch: pytest.MonkeyPatch) -> 
     def unconfigured(_question: str) -> str:
         raise ConfigurationError("EMBEDDING_MODEL_ID is missing")
 
-    monkeypatch.setattr(knowledge, "query", unconfigured)
+    monkeypatch.setattr(knowledge, "guarded_query", unconfigured)
     response = client.post(
         "/knowledge/query",
         json={"question": "What should a new patient bring?"},

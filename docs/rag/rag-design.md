@@ -54,14 +54,14 @@ Exactly 24 hours is not given a fee. The source says more than 24 hours is free 
 
 ## Models
 
-`EMBEDDING_MODEL_ID` and `GENERATION_MODEL_ID` are read from the environment. They must be different. No student model id was available in this workspace, so both names are still blank. Do not fill them in until the 4Geeks access page is checked.
+`EMBEDDING_MODEL_ID` and `GENERATION_MODEL_ID` are read from the environment. They must be different. Measured on 2026-12-02, the embedding model is `downtown-miami/openrouter/perplexity/pplx-embed-v1-0.6b`. It returns 1024-number cosine vectors. The generation model is the separate chat model already set in `services/api/.env`.
 
 `embed()` calls `{LLM_BASE_URL}/embeddings`. `generate_answer()` calls `{LLM_BASE_URL}/chat/completions`. `LLM_BASE_URL` should include `/v1` when the provider uses that prefix. Calls time out. They are not retried.
 
 ## Retrieval settings
 
 - `RETRIEVAL_K` defaults to 5.
-- `RAG_MIN_SCORE` is required before `query()` will run. It is not set, because it has not been tuned on real embeddings.
+- `RAG_MIN_SCORE` is `0.40` in `services/api/.env`. The weakest expected section scored 0.4577, and the off-topic question scored 0.007, so 0.40 keeps every expected section and drops that question.
 - A question with no passage at or above the score still calls the writing model with an empty list. The prompt tells it to say the knowledge base does not contain enough relevant information.
 - If Qdrant is down, the API returns "The knowledge search is unavailable. Please try again."
 - If the writing or embedding service is down, the API returns "The answer service is unavailable. Please try again."
@@ -85,7 +85,7 @@ Practice questions are in `data/eval/test-queries.json`: nine in-domain question
 
 For each in-domain question, success means the expected section is in the top three. The score is successes divided by nine. The target is at least 80%.
 
-The scorer was checked with fake results (7 of 8 = 0.875, with the off-topic question ignored). The live score was not run. `data/eval/recall_at_3.py` stopped because `LLM_API_KEY`, `LLM_BASE_URL`, `EMBEDDING_MODEL_ID`, and `GENERATION_MODEL_ID` are empty. No vector size, minimum score, or live Recall@3 number exists yet.
+`data/eval/recall_at_3.py` was run on 2026-12-02 against the reloaded `healthcore_knowledge` collection (4 documents, 14 chunks). With `RAG_MIN_SCORE=0.40` it returned 9 successes out of 9, Recall@3 of 1.0, and no off-topic match.
 
 `data/eval/evaluation_report.md` and `data/eval/sales_forecast/` were not changed.
 
@@ -120,5 +120,5 @@ Inside Compose, the API uses `QDRANT_URL=http://qdrant:6333`. On the host, the d
 - No chat memory.
 - No document upload.
 - No medical advice.
-- The live embedding model, vector size, minimum score, and Recall@3 result are still unknown.
-- Qdrant was added to Compose and `docker compose config` succeeded. A live index was not created, because the model settings are empty.
+- The live index uses 1024-number cosine vectors, `RAG_MIN_SCORE=0.40`, and Recall@3 of 1.0 on the nine practice questions.
+- The API container was restarted after these values were saved. The worker process was left running.

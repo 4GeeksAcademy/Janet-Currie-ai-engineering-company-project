@@ -16,6 +16,7 @@ from app.celery_app import (
     configure_celery,
     require_redis_url,
 )
+from app.agent.quota import staff_actor
 from app.jobs.job_runner import sanitize_error
 from app.rfp.repository import (
     TicketConflict,
@@ -81,11 +82,12 @@ def run_rfp_response(self, ticket_id: str) -> dict[str, Any]:
         pending = [item for item in packet["departments"] if item.get("generation_status") != "passed"]
         generated = []
         if pending:
-            generated = run_response(
-                {**packet, "departments": pending},
-                live_complete,
-                max_attempts=MAX_GENERATION_ATTEMPTS,
-            )["sections"]
+            with staff_actor(str(ticket.created_by_user_id)):
+                generated = run_response(
+                    {**packet, "departments": pending},
+                    live_complete,
+                    max_attempts=MAX_GENERATION_ATTEMPTS,
+                )["sections"]
         by_id = {item["department_id"]: item for item in generated}
         ordered = [by_id[department_id] for department_id in DEPARTMENT_ORDER if department_id in by_id]
         outcome = persist_response(ticket_id, ordered, max_attempts=MAX_GENERATION_ATTEMPTS)
@@ -100,7 +102,7 @@ def run_rfp_response(self, ticket_id: str) -> dict[str, Any]:
     except ModelCallError as exc:
         if exc.retryable and retries < TASK_MAX_RETRIES:
             mark_response_retrying(ticket_id)
-            raise self.retry(exc=exc, countdown=retry_countdown(retries)) from exc
+            raise self.retry(exc=exc, countdown=max(retry_countdown(retries), int(exc.retry_after or 0))) from exc
         mark_response_failed(ticket_id)
         _persist_dlq(task_id, attempt, exc.reason_code)
         raise PermanentTaskError(exc.reason_code) from exc

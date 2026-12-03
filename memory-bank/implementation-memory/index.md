@@ -16,3 +16,4 @@
 | Sales forecast | Rolling one-month-ahead RF feasibility and training-period fit evaluation | [sales-forecast.md](sales-forecast.md) | revenue_usd, MAE, learning curve, overfitting, seasonal-naive |
 | HealthCore tool door | Read-only MCP incident and stock tools checked with the staff token | [healthcore-tool-door.md](healthcore-tool-door.md) | fastmcp, mcpauth, incidents:read, inventory:read, Streamable HTTP |
 | OWASP Top 10:2021 audit | Local audit, two Compose critical fixes, and the report under `docs/security/owasp/` | [owasp-top10-2021.md](owasp-top10-2021.md) | OWASP 2021, Flower, Redis, issuer, prompt injection |
+| NIST security practices | In-process staff model budget, safe decision log, and the six-function report | [nist-security-practices.md](nist-security-practices.md) | quota, guard log, CSF, rate_limited |

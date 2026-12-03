@@ -31,6 +31,7 @@ from app.tasks.pipeline_run import PermanentTaskError, retry_countdown
 from app.tasks.store import record_exhausted_failure
 from pipelines.rfp_intake.conversion import ConversionError
 from pipelines.rfp_intake.llm import ModelCallError
+from app.agent.quota import staff_actor
 from app.notifications.stream import remember_pending
 from pipelines.rfp_intake.service import run_intake
 
@@ -83,7 +84,8 @@ def run_rfp_intake(self, ticket_id: str) -> dict[str, Any]:
     mark_running(ticket_id)
     try:
         path = absolute_pdf_path(ticket.raw_pdf_path)
-        result = run_intake(ticket_id=ticket_id, raw_pdf_path=str(path), rfp_id=ticket.rfp_id)
+        with staff_actor(str(ticket.created_by_user_id)):
+            result = run_intake(ticket_id=ticket_id, raw_pdf_path=str(path), rfp_id=ticket.rfp_id)
         if result.outcome == "discarded":
             mark_discarded(
                 ticket_id,
@@ -121,7 +123,7 @@ def run_rfp_intake(self, ticket_id: str) -> dict[str, Any]:
     except (ConversionError, ModelCallError) as exc:
         if exc.retryable and retries < TASK_MAX_RETRIES:
             mark_retrying(ticket_id)
-            raise self.retry(exc=exc, countdown=retry_countdown(retries)) from exc
+            raise self.retry(exc=exc, countdown=max(retry_countdown(retries), int(exc.retry_after or 0))) from exc
         _fail(ticket_id, exc.reason_code)
         _persist_dlq(task_id, attempt, exc.reason_code)
         raise PermanentTaskError(exc.reason_code) from exc

@@ -2,7 +2,11 @@
 
 ## Current state
 
-Working branch is `OWASP`. The OWASP Top 10:2021 report is in `docs/security/owasp/OWASP_REPORT.md`. Two Compose publication criticals are fixed in the working tree. Host SSH, firewall, TLS, and container `USER` stay blocked. Live model streams stay unverified until `LLM_API_KEY`, `LLM_BASE_URL`, and `GENERATION_MODEL_ID` are set.
+Working branch is `OWASP`. The active delivery is the NIST practice set in `docs/security/nist/`. The staff budget, the extended guard log, and the six-function report are included in the NIST commit. The OWASP report remains in `docs/security/owasp/`. A 2026-12-03 live chat completion returned HTTP 200. `RAG_MIN_SCORE` is `0.40`, measured on the reloaded policy index: Recall@3 is 9 of 9 and the off-topic question does not match. The API container was restarted and `GET /health` returned 200. It reads `RAG_MIN_SCORE=0.40` and the embedding model. A live knowledge query on 2026-12-02 returned a 357-character cancellation answer. The worker was left running. The Mac firewall is off, SSH is listening on every interface, port 8000 is plain HTTP, and the running containers are root. The running containers still publish Flower, Qdrant, and Redis on `0.0.0.0` even though the compose file does not.
+
+## Next step
+
+The previous P0 items, the RFP worker budget and the knowledge helper harness, are closed. The next open items are the guard-log health check and the host firewall, SSH, and published-port findings.
 
 ## Completed (standing)
 
@@ -10,6 +14,9 @@ Working branch is `OWASP`. The OWASP Top 10:2021 report is in `docs/security/owa
 
 ## Completed (this iteration)
 
+- Added the in-process staff budget on `POST /agent/query`, `POST /knowledge/query`, and chat turns that start generation. Defaults are 10 accepted turns per 60 seconds. A second API process would not share it.
+- Extended the guard log with actor, time, result, and an `allow` action. Approve and edit do not save when that audit row cannot be written.
+- Recorded the pre-change input map, the inventory, the six-function report, the risk register, and the runbooks under `docs/security/nist/`.
 - Added `POST /agent/chat/sessions` and `/agent/chat/ws`. The session id is the memory `conversation_id`. Each turn still uses a fresh `run_id` as the graph thread.
 - The chat path streams `iter_model_deltas` and holds the tail until `release_answer` can accept it. `POST /agent/query` still uses the buffered call.
 - The Compliance page shows a transcript, keeps the composer available during a reply, and restores the snapshot before live tokens.
@@ -53,6 +60,17 @@ Working branch is `OWASP`. The OWASP Top 10:2021 report is in `docs/security/owa
 - Pointed the staff knowledge page at `POST /agent/query`. `POST /knowledge/query` still uses the coordinator prompt.
 - Added `uv run python -m app.agent.guard_summary` for sanitized session counts.
 - Archived the handoff at `memory-bank/archive/2026-11-18-agent-gaurdrails/agent-gaurdrails-context.md`.
+
+## NIST validation
+
+- From `services/api`: `uv run pytest tests/test_nist_controls.py -q --tb=line` passed: 11 passed in 23.02s, exit 0, finished 2026-12-02T23:41:21Z.
+- From `services/api`: `uv run pytest tests/test_agent_chat.py tests/test_agent.py tests/test_agent_harness.py tests/test_agent_memory.py tests/test_memory_privacy.py tests/test_knowledge.py tests/test_owasp_injection.py -q --tb=line` passed: 78 passed, 1 existing Starlette deprecation warning, in 109.60s, exit 0, finished 2026-12-02T23:44:17Z.
+- `npm run typecheck` completed with no errors for `uis/website` and `uis/web`.
+- `npm test -w uis/web -- --watchAll=false --coverage=false src/lib/__tests__/apiClient.test.ts src/components/__tests__/KnowledgeAssistant.test.tsx` passed: 2 suites, 17 tests, in 21.28s, exit 0, finished 2026-12-02T23:43:18Z.
+- `LLM_API_KEY`, `LLM_BASE_URL`, and `GENERATION_MODEL_ID` were not set. No live model call was run.
+- Rechecked 2026-12-02T23:56Z. Those three settings are still absent from the shell and the env files, so no live model call was sent. The Mac firewall is off. Port 22 answers OpenSSH 9.9 on all interfaces. Port 8000 is HTTP. The running backend, worker, Flower, Qdrant, and Redis containers are root. Localhost reached Flower, Qdrant, and Redis on the old `0.0.0.0` publications. Details are in `docs/security/nist/evidence/README.md`.
+- After closing the RFP budget gap and the knowledge harness gap: `uv run pytest tests/test_nist_controls.py tests/test_knowledge.py tests/test_rfp_task.py tests/test_rfp_response.py -q --tb=line` passed: 28 passed in 19.21s, exit 0.
+- `uv run pytest tests/test_agent_chat.py tests/test_agent.py tests/test_agent_harness.py tests/test_owasp_injection.py -q --tb=line` passed: 47 passed, 1 existing Starlette deprecation warning, in 58.50s, exit 0.
 
 ## Validation results
 
@@ -151,4 +169,4 @@ docker compose up --build
 - `uvx pip-audit -r services/api/requirements.txt` exit 1. See `docs/security/owasp/evidence/dependency-audit.md`.
 - Not run: Docker build, live Compose ping, MCP pytest, production builds, browser header capture, host firewall.
 
-Last updated: 2026-12-02. OWASP report, baseline, and remediation notes are in `docs/security/owasp/`.
+Last updated: 2026-12-02. NIST report and evidence are in `docs/security/nist/`. The OWASP report remains in `docs/security/owasp/`.

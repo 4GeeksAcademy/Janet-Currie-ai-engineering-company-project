@@ -14,10 +14,11 @@ CompleteFn = Callable[[str, str], dict]
 
 
 class ModelCallError(RuntimeError):
-    def __init__(self, reason_code: str, *, retryable: bool) -> None:
+    def __init__(self, reason_code: str, *, retryable: bool, retry_after: int = 0) -> None:
         super().__init__(reason_code)
         self.reason_code = reason_code
         self.retryable = retryable
+        self.retry_after = retry_after
 
 
 def delimit(text: str) -> tuple[str, bool]:
@@ -49,6 +50,7 @@ def parse_model_json(content: str) -> dict:
 
 
 def live_complete(system: str, user: str) -> dict:
+    _charge_staff_budget()
     api_key = os.getenv("LLM_API_KEY", "").strip()
     base_url = os.getenv("LLM_BASE_URL", "").strip().rstrip("/")
     model = os.getenv("GENERATION_MODEL_ID", "").strip()
@@ -83,3 +85,16 @@ def live_complete(system: str, user: str) -> dict:
     if not isinstance(content, str):
         raise ModelCallError("processing_failed", retryable=False)
     return parse_model_json(content)
+
+
+def _charge_staff_budget() -> None:
+    """Count this model call against the signed-in staff id. No HTTP call until it is allowed."""
+
+    from app.agent.quota import QuotaUnavailable, current_actor, quota
+
+    try:
+        decision = quota.consume(current_actor())
+    except QuotaUnavailable as exc:
+        raise ModelCallError("processing_failed", retryable=True) from exc
+    if not decision.allowed:
+        raise ModelCallError("rate_limited", retryable=True, retry_after=decision.retry_after)

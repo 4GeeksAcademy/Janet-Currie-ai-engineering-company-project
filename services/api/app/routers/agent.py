@@ -17,6 +17,8 @@ from app.agent.graph import (
     SEARCH_UNAVAILABLE,
     run_agent,
 )
+from app.agent.guard_events import record_event
+from app.agent.quota import BUSY_MESSAGE, UNAVAILABLE_MESSAGE, QuotaUnavailable, quota
 from app.auth.security import get_current_user, oauth2_scheme
 from process.rag import QUESTION_MAX_CHARS
 
@@ -93,6 +95,29 @@ def ask_agent(
             detail="That conversation could not be found.",
         )
     try:
+        decision = quota.consume(owner_user_id)
+    except QuotaUnavailable:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=UNAVAILABLE_MESSAGE,
+        ) from None
+    if not decision.allowed:
+        record_event(
+            run_id=run_id,
+            guard="intake",
+            reason_code="rate_limited",
+            action="block",
+            category="structural",
+            actor_id=owner_user_id,
+            component="compliance_agent",
+            result="denied",
+        )
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=BUSY_MESSAGE,
+            headers={"Retry-After": str(decision.retry_after)},
+        )
+    try:
         result = run_agent(
             graph,
             body.question,
@@ -129,6 +154,18 @@ def ask_agent(
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=detail,
+        )
+    if outcome in {"grounded", "no_context", "decision_only"}:
+        record_event(
+            run_id=run_id,
+            guard="intake",
+            reason_code="approved_source_used" if outcome == "grounded" else outcome,
+            action="allow",
+            category="content",
+            actor_id=owner_user_id,
+            component="compliance_agent",
+            result=outcome,
+            duration_ms=duration_ms,
         )
     proposal = result.get("memory_proposal")
     return AgentAnswer(

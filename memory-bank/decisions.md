@@ -256,6 +256,12 @@ Standing decisions that still constrain work. Completed-iteration snapshots: [`a
 | Issuer is required when an access token is decoded | Tokens already set `iss`. Decode checked audience and rejected reset tokens, and did not require the issuer |
 | NIST work is not part of this branch | The brief separates that project |
 | python-jose PYSEC-2026-4298 is not an application critical | `decode_token` uses the shared secret and `algorithms=["HS256"]`. The advisory needs a DER public key. No patched release was listed |
+| NIST uses the six Cybersecurity Framework functions | The brief forbids substituting the four AI RMF functions or redoing the OWASP matrix |
+| Model-call quota is a shared file keyed by TinyDB staff id | The API and the worker both mount `services/api`. Redis remains the Celery broker |
+| Default budget is 10 accepted calls per 60 seconds across `/agent/query`, `/knowledge/query`, chat generations, and RFP `live_complete` | Empty and over-long questions are rejected first and do not consume a turn. The shared file is `AGENT_QUOTA_PATH` |
+| A memory save fails closed when the guard record cannot be written | Read-only answers still return if the decision log cannot be appended |
+| The NIST practice set is in this working tree | Staff budget, safe decision fields, and the six-function report. The OWASP report stays in `docs/security/owasp/` |
+| RFP model calls and `/knowledge/query` use the staff budget and the Compliance harness | `live_complete` charges the shared quota file before HTTP. `guarded_query` screens, filters passages, and releases the answer |
 
 ## Still provisional
 

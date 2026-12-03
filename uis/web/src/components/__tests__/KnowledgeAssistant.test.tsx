@@ -226,4 +226,18 @@ describe("KnowledgeAssistant", () => {
     expect(await screen.findByText("Sign in to use the compliance assistant.")).toBeInTheDocument();
     expect(again).toHaveLength(1);
   });
+
+  it("shows the fixed retry sentence when the assistant is rate limited", async () => {
+    const sockets: FakeSocket[] = [];
+    render(<KnowledgeAssistant transport={transportFor(sockets)} />);
+    await ready(sockets);
+    sockets[0].emit({
+      event: "error",
+      data: { code: "rate_limited", message: "SECRET provider body" },
+    });
+    expect(
+      await screen.findByText("The assistant is busy. Please wait a minute and try again."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/SECRET/)).not.toBeInTheDocument();
+  });
 });

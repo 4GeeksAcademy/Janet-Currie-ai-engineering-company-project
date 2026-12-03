@@ -1,5 +1,13 @@
 # Spec — Active iteration
 
+## NIST security practices
+
+1. Record the external-input map before changing quota or audit fields.
+2. One in-process staff budget covers `POST /agent/query`, `POST /knowledge/query`, and a chat turn that starts generation. The default is 10 accepted turns per 60 seconds.
+3. Guard events gain actor, time, result, and reason fields. They still omit question and answer text.
+4. A memory save does not proceed when its audit record cannot be written.
+5. The report covers Govern, Identify, Protect, Detect, Respond, and Recover.
+
 ## OWASP Top 10:2021 audit
 
 1. Inventory the real apps and record SOAP signing, patient notification, and cross-clinic referral as unavailable.
