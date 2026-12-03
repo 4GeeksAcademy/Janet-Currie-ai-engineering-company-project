@@ -44,6 +44,7 @@ services:
     volumes:
       - ./services/api:/app/services/api
       - ./scripts:/app/scripts
+      - ./packages/shared/incident_rules:/app/packages/shared/incident_rules
       - ./data/pipelines:/app/data/pipelines
       - ./data/process:/app/data/process
       - ./data/raw:/app/data/raw

@@ -5,6 +5,8 @@ ENV PYTHONUNBUFFERED=1 \
 
 COPY --from=ghcr.io/astral-sh/uv:0.7.0 /uv /usr/local/bin/uv
 
+WORKDIR /app
+COPY packages/shared/incident_rules packages/shared/incident_rules
 WORKDIR /app/services/api
 COPY services/api/requirements.txt requirements.txt
 RUN uv pip install --system -r requirements.txt

@@ -130,19 +130,42 @@ app.include_router(agent_chat.router)
 app.include_router(notifications.router)
 
 
+def _manager_incident_path(path: str) -> bool:
+    if path.startswith("/api/incidents/analyze") or path.startswith("/api/incidents/results"):
+        return False
+    return path == "/api/incidents" or path.startswith("/api/incidents/")
+
+
+_MANAGER_FIELD_MESSAGES = {
+    "title": "Enter an incident title.",
+    "description": "Enter an incident description.",
+    "category": "Choose a category.",
+    "origin": "Choose an origin.",
+    "branch": "Choose a branch.",
+    "status": "Choose a valid status.",
+    "body": "Please check the highlighted fields.",
+}
+
+
 @app.exception_handler(RequestValidationError)
 async def pydantic_validation_handler(
-    _request: Request, exc: RequestValidationError
+    request: Request, exc: RequestValidationError
 ) -> JSONResponse:
     """Surface Pydantic validation errors clearly for the backoffice form."""
+    manager = _manager_incident_path(request.url.path)
     errors = []
     for err in exc.errors():
         loc_parts = [str(p) for p in err.get("loc", ()) if p != "body"]
-        errors.append(
-            {
-                "field": ".".join(loc_parts) or "body",
-                "message": err.get("msg", "Invalid value"),
-            }
+        field = ".".join(loc_parts) or "body"
+        if manager:
+            message = _MANAGER_FIELD_MESSAGES.get(field, "Please check the highlighted fields.")
+        else:
+            message = err.get("msg", "Invalid value")
+        errors.append({"field": field, "message": message})
+    if manager:
+        return JSONResponse(
+            status_code=400,
+            content={"detail": "Please check the highlighted fields.", "errors": errors},
         )
     return JSONResponse(
         status_code=422,

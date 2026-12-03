@@ -6,6 +6,10 @@ Standing decisions that still constrain work. Completed-iteration snapshots: [`a
 
 | Decision | Rationale |
 |----------|-----------|
+| Manager incidents use SQLModel tables `managed_incident`, `managed_incident_import`, and `managed_incident_status_event` | Reuses the existing database and `init_db()` without a second store |
+| CSV validation lives in `packages/shared/incident_rules`; `scripts/src` reexports it | Analyzer, seed, and API share one first-match validator |
+| This fixture's branch counts are kept as mapped, not forced to the briefing totals | Status and category match; dropping valid rows to match the briefing would hide the source difference |
+| The assistant incident tool stays on legacy `HC-######` lookup | Manager ids and rolled-up branches are a different contract |
 | Project memory bank uses global layout (`context`, `spec`, `progress`, `decisions`, `archive/YYYY-MM-DD-name/` with plan + tech-updates) | Aligns with global working rules; keeps active files concise |
 | Finished course contracts and phase guides live in `archive/`, not repo root or the four active files | AUTH, error-handling, bullet-proof, inventory API, inventory UI, Docker Compose, Web Vitals, serialization, caching, telemetry, data-pipeline, background-processes, message-queue, sales-forecast, MCP OAuth tools, and agent-memory guides moved there after completion |
 | AUTH-088 uses pytest + pytest-cov via `uv` in `services/api`; coverage is measured on `app.auth` | Course requires `uv run pytest --cov`; existing unittest files still run under pytest |

@@ -30,7 +30,11 @@ dependencies = [
   "langgraph-checkpoint-sqlite>=3.1.3",
   "langchain-mcp-adapters>=0.3.2",
   "markitdown==0.0.1a3",
+  "incident-rules",
 ]
+
+[tool.uv.sources]
+incident-rules = { path = "../../packages/shared/incident_rules", editable = true }
 
 [project.scripts]
 seed = "app.seed:main"

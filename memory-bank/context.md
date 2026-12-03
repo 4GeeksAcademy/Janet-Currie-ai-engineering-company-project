@@ -2,6 +2,8 @@
 
 ## Goal
 
+The active build is the staff incident manager in [`docs/incidents/incident-manager.md`](../docs/incidents/incident-manager.md). Historical CSV rows are seeded into SQLModel. The analyzer upload stays a legacy page and does not write manager rows.
+
 The OWASP brief is archived at [`archive/2026-12-02-owasp-top-10/OWASP1-context.md`](archive/2026-12-02-owasp-top-10/OWASP1-context.md). The NIST brief is archived at [`archive/2026-12-02-nist-security-practices/nist-context.md`](archive/2026-12-02-nist-security-practices/nist-context.md). The reports stay in [`docs/security/owasp/`](../docs/security/owasp/) and [`docs/security/nist/`](../docs/security/nist/). SOAP signing, patient notification, and cross-clinic referral stay out of scope.
 
 ## Scope (this iteration)

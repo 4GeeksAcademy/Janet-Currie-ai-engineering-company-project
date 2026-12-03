@@ -1,5 +1,12 @@
 # Spec — Active iteration
 
+## Incident manager
+
+1. Persist incidents in the existing SQLModel database. Seed `scripts/incidents-healthcore.csv` through `scripts/seed_incidents.py`. Do not seed on API startup.
+2. Five JWT routes under `/api/incidents`: create, list, detail, status, and network-wide summary.
+3. Staff pages: `/incidents`, `/incidents/new`, and labeled legacy `/incidents/legacy`.
+4. The 94/6 analyzer result stays. This fixture's branch counts differ from the briefing; keep every valid row.
+
 ## NIST security practices
 
 1. Record the external-input map before changing quota or audit fields.

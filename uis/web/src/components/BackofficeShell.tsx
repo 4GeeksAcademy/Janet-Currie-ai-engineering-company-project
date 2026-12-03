@@ -7,7 +7,8 @@ import { useAuth } from "@/components/AuthProvider";
 const nav = [
   { href: "/", label: "Welcome" },
   { href: "/operations", label: "Operations analytics" },
-  { href: "/incidents", label: "Incident analysis" },
+  { href: "/incidents", label: "Incidents" },
+  { href: "/incidents/new", label: "Register incident" },
   { href: "/backoffice/inventory/products", label: "Inventory" },
   { href: "/backoffice/reporting/monthly-clinic-supply-performance", label: "Clinic supply report" },
   { href: "/knowledge", label: "Knowledge assistant" },

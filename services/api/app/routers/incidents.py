@@ -1,11 +1,31 @@
-"""Incident analyze / export HTTP routes."""
+"""Incident analyze / export routes and the persistent manager."""
 
 from __future__ import annotations
 
 import logging
+import re
+import uuid
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel, ConfigDict, Field
+from sqlmodel import Session
+
+from app.agent.privacy import is_phi_block, validate_memory_text
+from app.database import get_session
+from app.incidents.repository import (
+    IncidentFieldsInvalid,
+    IncidentNotFound,
+    TransitionRejected,
+    change_status,
+    get_incident,
+    insert_incident,
+    list_incidents,
+    public_dict,
+    require_fields,
+    summary as incident_summary,
+)
+from incident_rules.manager import BRANCH_VALUES, CATEGORY_VALUES, ORIGINS, STATUSES
 
 from app import store
 from src.constants import INVALID_RULE_LABELS, INVALID_RULE_ORDER
@@ -128,3 +148,152 @@ def export_results() -> Response:
             "Content-Disposition": f'attachment; filename="{download_name}"',
         },
     )
+
+
+_OPAQUE_ID = re.compile(r"^[0-9a-f]{32}$")
+PRIVACY_MESSAGE = "Remove identifying patient information."
+
+
+class IncidentCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str
+    description: str
+    category: str
+    origin: str
+    branch: str
+    status: str | None = None
+
+
+class StatusPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: str = Field(min_length=1)
+
+
+def _field_error(errors: list[tuple[str, str]]) -> JSONResponse:
+    return JSONResponse(
+        status_code=400,
+        content={
+            "detail": "Please check the highlighted fields.",
+            "errors": [{"field": field, "message": message} for field, message in errors],
+        },
+    )
+
+
+def _checked_filter(name: str, value: str | None, allowed: tuple[str, ...]) -> str | None:
+    if value is None:
+        return None
+    if value not in allowed:
+        raise IncidentFieldsInvalid([(name, _filter_message(name))])
+    return value
+
+
+def _filter_message(name: str) -> str:
+    return {
+        "status": "Choose a valid status.",
+        "origin": "Choose an origin.",
+        "branch": "Choose a branch.",
+        "category": "Choose a category.",
+    }.get(name, "Please check the highlighted fields.")
+
+
+def _privacy_clean(title: str, description: str) -> bool:
+    return not is_phi_block(validate_memory_text(title)) and not is_phi_block(
+        validate_memory_text(description)
+    )
+
+
+@router.get("/summary", response_model=None)
+def read_summary(session: Session = Depends(get_session)) -> dict:
+    return incident_summary(session)
+
+
+@router.post("", status_code=201, response_model=None)
+def create_incident(
+    body: IncidentCreate,
+    user: dict = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    try:
+        require_fields(
+            title=body.title,
+            description=body.description,
+            category=body.category,
+            origin=body.origin,
+            branch=body.branch,
+            status=body.status,
+        )
+    except IncidentFieldsInvalid as exc:
+        return _field_error(exc.errors)
+    title = body.title.strip()
+    description = body.description.strip()
+    if not _privacy_clean(title, description):
+        return _field_error([("description", PRIVACY_MESSAGE)])
+    row = insert_incident(
+        session,
+        incident_id=uuid.uuid4().hex,
+        title=title,
+        description=description,
+        category=body.category,
+        status="open",
+        origin=body.origin,
+        branch=body.branch,
+        actor_id=str(user["id"]),
+    )
+    return public_dict(row)
+
+
+@router.get("", response_model=None)
+def read_incidents(
+    status: str | None = None,
+    origin: str | None = None,
+    branch: str | None = None,
+    category: str | None = None,
+    session: Session = Depends(get_session),
+) -> list[dict] | JSONResponse:
+    try:
+        status = _checked_filter("status", status, STATUSES)
+        origin = _checked_filter("origin", origin, ORIGINS)
+        branch = _checked_filter("branch", branch, BRANCH_VALUES)
+        category = _checked_filter("category", category, CATEGORY_VALUES)
+    except IncidentFieldsInvalid as exc:
+        return _field_error(exc.errors)
+    return [public_dict(row) for row in list_incidents(
+        session, status=status, origin=origin, branch=branch, category=category
+    )]
+
+
+@router.get("/{incident_id}", response_model=None)
+def read_incident(incident_id: str, session: Session = Depends(get_session)) -> dict | JSONResponse:
+    if _OPAQUE_ID.fullmatch(incident_id) is None:
+        return _field_error([("id", "That incident id is not valid.")])
+    row = get_incident(session, incident_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Incident not found")
+    return public_dict(row)
+
+
+@router.patch("/{incident_id}/status", response_model=None)
+def patch_status(
+    incident_id: str,
+    body: StatusPatch,
+    user: dict = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    if _OPAQUE_ID.fullmatch(incident_id) is None:
+        return _field_error([("id", "That incident id is not valid.")])
+    if body.status not in STATUSES:
+        return _field_error([("status", "Choose a valid status.")])
+    try:
+        row = change_status(
+            session,
+            incident_id=incident_id,
+            new_status=body.status,
+            actor_id=str(user["id"]),
+        )
+    except IncidentNotFound:
+        raise HTTPException(status_code=404, detail="Incident not found") from None
+    except TransitionRejected:
+        return _field_error([("status", "That status change is not allowed.")])
+    return public_dict(row)
