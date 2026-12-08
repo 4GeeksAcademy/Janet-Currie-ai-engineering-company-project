@@ -126,7 +126,6 @@ export function IncidentManager() {
       </div>
       <section aria-label="All incident totals" className="rounded-xl border border-slate-200 bg-white p-4">
         <h3 className="font-semibold text-slate-900">Summary for every incident</h3>
-        {filtered ? <p className="mt-1 text-sm text-slate-600">These totals ignore the list filters.</p> : null}
         {summaryState === "loading" ? <p role="status">Loading summary…</p> : null}
         {summaryState === "error" ? (
           <div role="alert">

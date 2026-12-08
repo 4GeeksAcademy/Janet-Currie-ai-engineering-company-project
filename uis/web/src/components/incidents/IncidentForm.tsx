@@ -66,7 +66,6 @@ export function IncidentForm() {
     <form onSubmit={onSubmit} className="mx-auto max-w-2xl space-y-5" noValidate>
       <div>
         <h2 className="text-2xl font-semibold text-slate-900">Register an incident</h2>
-        <p className="mt-2 text-sm text-slate-600">Status, id, and timestamps are assigned when the report is saved.</p>
       </div>
       {createdId ? (
         <p className="rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900" role="status">

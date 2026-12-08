@@ -140,9 +140,6 @@ export function SupplyDeliveryForm() {
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-semibold text-slate-900">Record supply delivery</h2>
-        <p className="mt-1 text-sm text-slate-600">
-          Confirm a vendor shipment received at a clinic. Staff identity is taken from your signed-in account.
-        </p>
       </div>
       {loadError ? <ErrorBanner message={loadError} onRetry={() => void load()} /> : null}
       {preselectNote ? (

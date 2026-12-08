@@ -203,9 +203,6 @@ export function SupplyConsumptionForm() {
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-semibold text-slate-900">Record supply consumption</h2>
-        <p className="mt-1 text-sm text-slate-600">
-          Record clinical use or expiry waste. Current stock is refreshed from the API before you submit.
-        </p>
       </div>
       {loadError ? <ErrorBanner message={loadError} onRetry={() => void loadList()} /> : null}
       {preselectNote ? (

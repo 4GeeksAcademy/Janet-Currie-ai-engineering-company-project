@@ -106,8 +106,7 @@ export function MonthlyClinicSupplyReport() {
       <div>
         <h2 className="text-2xl font-semibold text-slate-900">Monthly Clinic Supply Performance</h2>
         <p className="mt-1 text-sm text-slate-600">
-          Board pack for Dr. Okonkwo and Claire: one row per clinic for the reporting month. United
-          States (USD) and United Kingdom (GBP) are shown separately and are never combined.
+          United States amounts are USD. United Kingdom amounts are GBP.
         </p>
       </div>
 

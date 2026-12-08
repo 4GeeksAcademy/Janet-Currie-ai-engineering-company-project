@@ -14,9 +14,6 @@ export function MovementHistory() {
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-semibold text-slate-900">Inventory movement history</h2>
-        <p className="mt-1 text-sm text-slate-600">
-          Read-only deliveries and consumption events, newest first.
-        </p>
       </div>
       {error ? <ErrorBanner message={error} onRetry={() => void reload()} /> : null}
       <section className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">

@@ -266,11 +266,8 @@ export function RfpIntake({ pollDelayMs = 1000, arrivalConnect = connectRfpStrea
 
   return (
     <section className="mx-auto max-w-5xl space-y-8">
-      <header className="space-y-2">
+      <header>
         <h2 className="text-2xl font-semibold text-slate-900">RFP intake</h2>
-        <p className="text-sm text-slate-600">
-          Upload an institutional PDF. This result is intake analysis. It is not a completed proposal or an approval.
-        </p>
       </header>
 
       <form onSubmit={onSubmit} className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -373,6 +370,21 @@ function streamLabel(state: ConnectionState): string {
   return "RFP arrivals are unavailable";
 }
 
+function progressLabel(status: string, processing: string): string {
+  if (processing === "queued" || processing === "running" || processing === "retrying") {
+    if (status === "drafting" || status === "under_evaluation") return "Drafts in progress";
+    if (status === "waiting_for_approval") return "Review in progress";
+    return "Intake in progress";
+  }
+  if (status === "needs_human_review") return "Needs review";
+  if (status === "waiting_for_approval") return "In review";
+  if (status === "intake_complete") return "Intake complete";
+  if (status === "done") return "Complete";
+  if (status === "discarded") return "Closed";
+  if (processing === "failed") return "Stopped";
+  return "In progress";
+}
+
 function TicketPanel({
   detail,
   generating,
@@ -410,7 +422,6 @@ function TicketPanel({
   const documentReady = detail.status === "done" && detail.final_document?.available === true;
   return (
     <article className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm" aria-live="polite">
-      <p className="text-sm text-slate-600">An automated pass is pre-review. It is not a human approval.</p>
       <p role="status" className="text-sm font-medium text-slate-800">
         {detail.message}
       </p>
@@ -447,7 +458,7 @@ function TicketPanel({
           {documentText}
         </pre>
       ) : null}
-      {running ? <p className="text-sm text-slate-600">Status: {detail.status}. Queue: {detail.processing_state}.</p> : null}
+      {running ? <p className="text-sm text-slate-600">{progressLabel(detail.status, detail.processing_state)}</p> : null}
       {intakeFailed ? (
         <button
           type="button"

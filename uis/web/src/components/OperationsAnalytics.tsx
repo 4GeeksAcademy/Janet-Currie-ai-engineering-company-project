@@ -55,14 +55,7 @@ export function OperationsAnalytics() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <p className="text-sm font-semibold uppercase tracking-wide text-sky-700">Operations</p>
-        <h2 className="mt-2 text-3xl font-semibold text-slate-900">Analytics from Milestone 2</h2>
-        <p className="mt-3 max-w-3xl text-slate-600">
-          Buttons call the original modules under <code>src/</code> via{" "}
-          <code>@healthcore/*</code> imports. Results render below in the interface.
-        </p>
-      </div>
+      <h2 className="text-3xl font-semibold text-slate-900">Operations</h2>
 
       <Panel
         title="Collections"

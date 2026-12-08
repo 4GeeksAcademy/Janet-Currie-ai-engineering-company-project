@@ -161,7 +161,7 @@ describe("RfpIntake", () => {
     expect(screen.getByText("Dr. Marcus Reid")).toBeInTheDocument();
     expect(screen.getByText("Claire Whitfield")).toBeInTheDocument();
     expect(screen.getByText("Meridian Manufacturing, Inc.")).toBeInTheDocument();
-    expect(screen.getByText(/not a completed proposal/)).toBeInTheDocument();
+    expect(screen.getByText("PDF only. Maximum size 10 MB.")).toBeInTheDocument();
   });
 
   it("shows fixed discarded and privacy messages", async () => {
@@ -258,7 +258,6 @@ describe("RfpIntake", () => {
     await user.click(generate);
     expect(rfp.startGeneration).toHaveBeenCalledTimes(1);
     expect(screen.getByText("Provisional - human review required")).toBeInTheDocument();
-    expect(screen.getByText(/not a human approval/)).toBeInTheDocument();
     expect(screen.getByText("Tom Callahan draft")).toBeInTheDocument();
     expect(screen.getAllByText("Readability: pass")).toHaveLength(3);
     expect(screen.getAllByText("Relevance: fail")).toHaveLength(1);

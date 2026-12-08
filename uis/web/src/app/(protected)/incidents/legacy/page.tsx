@@ -20,7 +20,7 @@ export default function LegacyIncidentsPage() {
   return (
     <div className="space-y-4">
       <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
-        Legacy CSV analysis. Uploading a file here does not create or change saved incidents.
+        Upload a CSV. This analysis does not change saved incidents.
       </p>
       <IncidentAnalyzer />
     </div>
