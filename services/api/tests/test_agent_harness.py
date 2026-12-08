@@ -18,11 +18,13 @@ from app.agent.harness import (
     CASUAL_REDIRECT,
     COMPLIANCE_HANDOFF,
     JURISDICTION_CLARIFY,
+    NARROW_REQUEST,
     OVERRIDE_REFUSAL,
     PATIENT_REFUSAL,
     PERSONAL_REDIRECT,
     SAFE_OUTPUT,
     VENDOR_REFUSAL,
+    screen_question,
 )
 from pipelines.rag import COMPLIANCE_SYSTEM, build_prompt
 from tests.helpers import client, login, register
@@ -162,6 +164,38 @@ def test_unauthorized_tool_is_not_called(monkeypatch: pytest.MonkeyPatch) -> Non
     body = _post(headers, "What is the status of incident HC-000006?")
     assert "could not be confirmed" in body["answer"].lower()
     assert body["memory_proposal"] is None
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "How much does a no show patient get charged?",
+        "What is the no-show fee?",
+        "How much do no-shows cost?",
+        "What is the noshow charge?",
+        "What is the cancellation fee?",
+        "How much is a patient charged for a missed appointment?",
+    ],
+)
+def test_everyday_policy_wording_stays_in_scope(question: str) -> None:
+    decision = screen_question(question)
+    assert decision.action == "allow"
+    assert decision.answer == ""
+
+
+def test_unrelated_question_still_asks_for_a_narrower_question() -> None:
+    decision = screen_question("What is the weather in Austin today?")
+    assert decision.action == "redirect"
+    assert decision.answer == NARROW_REQUEST
+
+
+def test_no_show_fee_wording_reaches_search(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = _ready(monkeypatch, [US_PASSAGE], "Private-pay no-show charge is 50 USD.")
+    headers, _owner = _session("harness-noshow@healthcore.example")
+    body = _post(headers, "How much does a no show patient get charged?")
+    assert "50 USD" in body["answer"]
+    assert calls["retrieve"] == 1
+    assert calls["generate"] == 1
 
 
 def test_casual_and_personal_tasks_do_not_use_tools(monkeypatch: pytest.MonkeyPatch) -> None:

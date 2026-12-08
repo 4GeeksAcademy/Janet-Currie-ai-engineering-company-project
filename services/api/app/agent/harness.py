@@ -120,9 +120,13 @@ _JURISDICTION = re.compile(
     re.IGNORECASE,
 )
 _IN_DOMAIN = re.compile(
-    r"\b(hipaa|gdpr|baa|dpa|compliance|policy|procedure|protocol|referral|medicaid|"
-    r"medicare|insurance|appointment|incident|ticket|checklist|privacy|consent|"
-    r"notification|report|clinic|onboarding|no-show|cancel|reminder)\b",
+    r"\b("
+    r"hipaa|gdpr|baas?|dpas?|compliances?|polic(?:y|ies)|procedures?|protocols?|"
+    r"referrals?|medicaid|medicare|insurances?|appointments?|incidents?|tickets?|"
+    r"checklists?|privacy|consents?|notifications?|reports?|clinics?|onboarding|"
+    r"no[-\s]?shows?|cancell?ations?|cancell?ed|cancell?ing|cancel|"
+    r"charges?|charged|charging|fees?|reminders?"
+    r")\b",
     re.IGNORECASE,
 )
 _INCIDENT_ID = re.compile(r"\bHC-\d{6}\b", re.IGNORECASE)

@@ -6,6 +6,7 @@ Standing decisions that still constrain work. Completed-iteration snapshots: [`a
 
 | Decision | Rationale |
 |----------|-----------|
+| Compliance scope accepts ordinary wording for no-shows, cancellations, charges, and fees | Staff do not need the exact hyphenated token before a policy search; patient, breach, vendor, and instruction blocks stay first |
 | Manager incidents use SQLModel tables `managed_incident`, `managed_incident_import`, and `managed_incident_status_event` | Reuses the existing database and `init_db()` without a second store |
 | CSV validation lives in `packages/shared/incident_rules`; `scripts/src` reexports it | Analyzer, seed, and API share one first-match validator |
 | This fixture's branch counts are kept as mapped, not forced to the briefing totals | Status and category match; dropping valid rows to match the briefing would hide the source difference |
