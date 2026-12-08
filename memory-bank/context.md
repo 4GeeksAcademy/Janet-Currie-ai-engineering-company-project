@@ -2,7 +2,9 @@
 
 ## Goal
 
-The active build is the staff incident manager in [`docs/incidents/incident-manager.md`](../docs/incidents/incident-manager.md). Historical CSV rows are seeded into SQLModel. The analyzer upload stays a legacy page and does not write manager rows.
+Use the local Meridian RFP ticket to verify that intake and proposal drafting complete with the live model. Keep the existing staff workflow, privacy checks, and human approval boundary. Diagnosis and prompt changes live under `data/pipelines/rfp_intake/`.
+
+The staff incident manager stays in [`docs/incidents/incident-manager.md`](../docs/incidents/incident-manager.md). Its brief is archived at [`archive/2026-12-03-incident-manager/incident-manager-context.md`](archive/2026-12-03-incident-manager/incident-manager-context.md). Historical CSV rows are seeded into SQLModel. The analyzer upload stays a legacy page and does not write manager rows.
 
 The OWASP brief is archived at [`archive/2026-12-02-owasp-top-10/OWASP1-context.md`](archive/2026-12-02-owasp-top-10/OWASP1-context.md). The NIST brief is archived at [`archive/2026-12-02-nist-security-practices/nist-context.md`](archive/2026-12-02-nist-security-practices/nist-context.md). The reports stay in [`docs/security/owasp/`](../docs/security/owasp/) and [`docs/security/nist/`](../docs/security/nist/). SOAP signing, patient notification, and cross-clinic referral stay out of scope.
 
@@ -50,7 +52,7 @@ HealthCore: 12 outpatient clinics (US + UK), ~200 staff, ~$28M revenue.
 
 Staff UI is `uis/web` (port 3001), not `uis/backoffice`. FastAPI lives at `services/api`. Browser API calls use `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`.
 
-Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai-frontend/` through `archive/2026-12-02-owasp-top-10/` and `archive/2026-12-02-nist-security-practices/`.
+Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai-frontend/` through `archive/2026-12-02-owasp-top-10/`, `archive/2026-12-02-nist-security-practices/`, and `archive/2026-12-03-incident-manager/`.
 
 ## Relevant files
 
@@ -73,6 +75,7 @@ Completed iterations (do not load unless asked): `archive/2026-07-29-monorepo-ai
 | `archive/2026-12-02-milestone-10-part-2/milestone-10-part-2-context.md` | Archived Part 2 WebSocket contract |
 | `archive/2026-12-02-owasp-top-10/OWASP1-context.md` | Archived OWASP Top 10:2021 brief |
 | `archive/2026-12-02-nist-security-practices/nist-context.md` | Archived NIST six-function brief |
+| `archive/2026-12-03-incident-manager/incident-manager-context.md` | Archived incident-manager brief |
 | `docs/security/nist/` | Input map, inventory, report, runbooks, and evidence |
 | `docs/security/owasp/` | Audit report, baseline, inventory, hardening, and evidence |
 | `services/api/app/agent/chat/` | Session transcript, release holdback, and socket coordinator |

@@ -233,9 +233,6 @@ export function KnowledgeAssistant({ transport = browserTransport }: { transport
   return (
     <section className="mx-auto max-w-3xl">
       <h2 className="text-2xl font-semibold text-slate-900">Compliance assistant</h2>
-      <p className="mt-2 text-sm text-slate-600">
-        Ask a HealthCore compliance question. A refusal or a redirect is shown as the answer.
-      </p>
       <p className="mt-3 text-sm text-slate-600" aria-live="polite">
         {PHASE_LABEL[streaming && phase === "ready" ? "streaming" : phase]}
       </p>

@@ -23,12 +23,13 @@ export function IncidentManager() {
   const [filters, setFilters] = useState(emptyFilters);
   const [rows, setRows] = useState<Incident[]>([]);
   const [summary, setSummary] = useState<IncidentSummary | null>(null);
-  const [listState, setListState] = useState<"loading" | "ready" | "error">("loading");
+  const [listState, setListState] = useState<"loading" | "ready" | "error">("ready");
   const [summaryState, setSummaryState] = useState<"loading" | "ready" | "error">("loading");
   const [listError, setListError] = useState("");
   const [summaryError, setSummaryError] = useState("");
   const [rowError, setRowError] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const refreshList = async (active: Record<string, string>, signal?: AbortSignal) => {
     setListState("loading");
@@ -61,6 +62,13 @@ export function IncidentManager() {
   };
 
   useEffect(() => {
+    const chosen = Boolean(filters.status || filters.origin || filters.branch || filters.category);
+    if (!chosen) {
+      setRows([]);
+      setListError("");
+      setListState("ready");
+      return;
+    }
     const controller = new AbortController();
     void refreshList(filters, controller.signal);
     return () => controller.abort();
@@ -71,6 +79,19 @@ export function IncidentManager() {
     void refreshSummary(controller.signal);
     return () => controller.abort();
   }, []);
+
+  const applyFilters = (next: typeof emptyFilters) => {
+    const chosen = Boolean(next.status || next.origin || next.branch || next.category);
+    if (chosen) {
+      setListError("");
+      setListState("loading");
+    } else {
+      setRows([]);
+      setListError("");
+      setListState("ready");
+    }
+    setFilters(next);
+  };
 
   const onStatus = async (row: Incident, status: string) => {
     if (busyId) return;
@@ -105,7 +126,6 @@ export function IncidentManager() {
       </div>
       <section aria-label="All incident totals" className="rounded-xl border border-slate-200 bg-white p-4">
         <h3 className="font-semibold text-slate-900">Summary for every incident</h3>
-        {filtered ? <p className="mt-1 text-sm text-slate-600">These totals ignore the list filters.</p> : null}
         {summaryState === "loading" ? <p role="status">Loading summary…</p> : null}
         {summaryState === "error" ? (
           <div role="alert">
@@ -116,23 +136,24 @@ export function IncidentManager() {
         {summaryState === "ready" && summary ? <SummaryView summary={summary} /> : null}
       </section>
       <form className="grid gap-3 md:grid-cols-4" onSubmit={(event) => event.preventDefault()}>
-        <Filter label="Status" value={filters.status} options={STATUSES} onChange={(status) => setFilters({ ...filters, status })} />
-        <Filter label="Origin" value={filters.origin} options={ORIGINS} onChange={(origin) => setFilters({ ...filters, origin })} />
-        <Filter label="Branch" value={filters.branch} options={BRANCHES} onChange={(branch) => setFilters({ ...filters, branch })} />
-        <Filter label="Category" value={filters.category} options={CATEGORIES} onChange={(category) => setFilters({ ...filters, category })} />
-        <button type="button" className="text-sm font-semibold text-sky-800 underline" onClick={() => setFilters(emptyFilters)}>Clear filters</button>
+        <Filter label="Status" value={filters.status} options={STATUSES} onChange={(status) => applyFilters({ ...filters, status })} />
+        <Filter label="Origin" value={filters.origin} options={ORIGINS} onChange={(origin) => applyFilters({ ...filters, origin })} />
+        <Filter label="Branch" value={filters.branch} options={BRANCHES} onChange={(branch) => applyFilters({ ...filters, branch })} />
+        <Filter label="Category" value={filters.category} options={CATEGORIES} onChange={(category) => applyFilters({ ...filters, category })} />
+        <button type="button" className="text-sm font-semibold text-sky-800 underline" onClick={() => applyFilters(emptyFilters)}>Clear filters</button>
       </form>
-      {listState === "loading" ? <p role="status">Loading incidents…</p> : null}
-      {listState === "error" ? (
+      {!filtered ? <p>Choose a status, origin, branch, or category to see incidents.</p> : null}
+      {filtered && listState === "loading" ? <p role="status">Loading incidents…</p> : null}
+      {filtered && listState === "error" ? (
         <div role="alert">
           <p>{listError}</p>
           <button type="button" className="mt-2 underline" onClick={() => void refreshList(filters)}>Try again</button>
         </div>
       ) : null}
-      {listState === "ready" && rows.length === 0 ? (
-        <p>{filtered ? "No incidents match these filters." : "No incidents have been registered."}</p>
+      {filtered && listState === "ready" && rows.length === 0 ? (
+        <p>No incidents match these filters.</p>
       ) : null}
-      {listState === "ready" ? (
+      {filtered && listState === "ready" && rows.length > 0 ? (
         <ul className="space-y-3">
           {rows.map((row) => (
             <li key={row.id} className="rounded-xl border border-slate-200 bg-white p-4">
@@ -140,6 +161,10 @@ export function IncidentManager() {
               <p className="mt-1 text-sm text-slate-600">
                 {labelFor(CATEGORIES, row.category)} · {labelFor(STATUSES, row.status)} · {labelFor(ORIGINS, row.origin)} · {labelFor(BRANCHES, row.branch)} · {row.created_at.slice(0, 10)}
               </p>
+              <button type="button" onClick={() => setOpenId(openId === row.id ? null : row.id)} className="mt-3 rounded-md border border-slate-300 px-3 py-1 text-sm font-semibold text-slate-800">
+                {openId === row.id ? "Hide incident" : "View incident"}
+              </button>
+              {openId === row.id ? <IncidentReport row={row} /> : null}
               {nextStatuses(row.status).length === 0 ? <p className="mt-2 text-sm font-semibold">No further status change.</p> : (
                 <div className="mt-3 flex flex-wrap gap-2">
                   {nextStatuses(row.status).map((status) => (
@@ -155,6 +180,21 @@ export function IncidentManager() {
         </ul>
       ) : null}
       <p className="text-sm"><Link className="underline" href="/incidents/legacy">Open the legacy CSV analysis</Link></p>
+    </div>
+  );
+}
+
+function IncidentReport({ row }: { row: Incident }) {
+  return (
+    <div className="mt-3 space-y-2 rounded-md border border-slate-200 bg-slate-50 p-3 text-sm text-slate-800">
+      <p><span className="font-semibold">Description</span></p>
+      <p className="whitespace-pre-wrap">{row.description}</p>
+      <p><span className="font-semibold">Category</span> {labelFor(CATEGORIES, row.category)}</p>
+      <p><span className="font-semibold">Status</span> {labelFor(STATUSES, row.status)}</p>
+      <p><span className="font-semibold">Origin</span> {labelFor(ORIGINS, row.origin)}</p>
+      <p><span className="font-semibold">Branch</span> {labelFor(BRANCHES, row.branch)}</p>
+      <p><span className="font-semibold">Reported</span> {row.created_at.slice(0, 10)}</p>
+      <p><span className="font-semibold">Updated</span> {row.updated_at.slice(0, 10)}</p>
     </div>
   );
 }

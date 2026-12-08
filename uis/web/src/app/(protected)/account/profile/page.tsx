@@ -38,7 +38,6 @@ export default function ProfilePage() {
   return (
     <div className="mx-auto max-w-xl">
       <h2 className="text-2xl font-semibold text-slate-900">Account profile</h2>
-      <p className="mt-2 text-sm text-slate-600">Email comes from your user account. Name and contact live on your profile.</p>
       <form onSubmit={onSubmit} className="mt-6 space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         {error ? <ErrorBanner message={error} onRetry={() => setError(null)} homeHref="/" /> : null}
         {saved ? <p className="text-sm text-emerald-700">Profile saved.</p> : null}

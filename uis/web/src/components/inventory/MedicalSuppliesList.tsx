@@ -17,9 +17,6 @@ export function MedicalSuppliesList() {
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-semibold text-slate-900">Medical supplies</h2>
-        <p className="mt-1 text-sm text-slate-600">
-          Live catalogue stock is computed by the inventory API (deliveries minus consumption).
-        </p>
       </div>
       {error ? <ErrorBanner message={error} onRetry={() => void reload()} /> : null}
       {rejectNote ? (

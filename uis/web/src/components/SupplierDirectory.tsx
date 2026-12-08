@@ -183,16 +183,10 @@ export function SupplierDirectory() {
   return (
     <div className="mx-auto max-w-6xl space-y-8">
       <div>
-        <p className="text-sm font-semibold uppercase tracking-wide text-sky-700">
-          People & Compliance
-        </p>
-        <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">
+        <h2 className="text-3xl font-semibold tracking-tight text-slate-900">
           Supplier directory
         </h2>
-        <p className="mt-3 max-w-3xl text-slate-600">
-          Central registry for Diane Foster and Claire Whitfield — clinical, operational, and
-          technology suppliers across USA and UK markets. Suppliers are suspended, not deleted.
-        </p>
+        <p className="mt-3 max-w-3xl text-slate-600">Suspended suppliers stay in the directory.</p>
       </div>
 
       {error ? (

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from uuid import uuid4
 
@@ -15,10 +16,25 @@ from pipelines.rfp_intake.llm import ModelCallError, delimit
 from pipelines.rfp_intake.metadata import METADATA_SYSTEM, measure, validate_metadata
 from pipelines.rfp_intake.orchestrator import build_work_items
 from pipelines.rfp_intake.privacy import inspect_text
-from pipelines.rfp_intake.schemas import ValidatedMetadata
+from pipelines.rfp_intake.schemas import DEPARTMENTS, ValidatedMetadata
 from pipelines.rfp_intake.state import IntakeState
 from pipelines.rfp_intake.synthesizer import HandoffRejected, build_handoff
 from pipelines.rfp_intake.workers import run_worker
+
+logger = logging.getLogger("healthcore.rfp")
+
+
+def _log_failure(
+    state: IntakeState, stage: str, reason: str, *, department: str = "", retryable: bool = False
+) -> None:
+    logger.warning(
+        "rfp_intake_stage_failed ticket_id=%s stage=%s department=%s reason=%s retryable=%s",
+        state["ticket_id"],
+        stage,
+        department if department in DEPARTMENTS else "-",
+        reason,
+        retryable,
+    )
 
 
 def convert_node(state: IntakeState) -> dict:
@@ -27,6 +43,7 @@ def convert_node(state: IntakeState) -> dict:
     try:
         text, pages = convert_pdf(Path(state["raw_pdf_path"]))
     except ConversionError as exc:
+        _log_failure(state, "conversion", exc.reason_code, retryable=exc.retryable)
         if exc.retryable:
             raise
         return {
@@ -70,10 +87,12 @@ def extract_node(state: IntakeState, complete) -> dict:
     try:
         raw = complete(METADATA_SYSTEM, _user)
         metadata = validate_metadata(raw)
-    except ModelCallError:
+    except ModelCallError as exc:
+        _log_failure(state, "metadata", exc.detail_code, retryable=exc.retryable)
         raise
     except (ValidationError, TypeError, ValueError) as exc:
-        raise ModelCallError("processing_failed", retryable=False) from exc
+        _log_failure(state, "metadata", "invalid_metadata_schema")
+        raise ModelCallError("processing_failed", retryable=False, detail_code="invalid_metadata_schema") from exc
     return {
         "readability": readability.model_dump(),
         "metadata": metadata.model_dump(),
@@ -84,7 +103,8 @@ def extract_node(state: IntakeState, complete) -> dict:
 def classify_node(state: IntakeState, complete) -> dict:
     try:
         result = classify(state.get("safe_markdown") or "", complete)
-    except ModelCallError:
+    except ModelCallError as exc:
+        _log_failure(state, "classification", exc.detail_code, retryable=exc.retryable)
         raise
     if not result.is_rfp:
         return {
@@ -125,7 +145,14 @@ def fan_out(state: IntakeState):
 
 
 def worker_node(state: IntakeState, complete) -> dict:
-    result = run_worker(state["work_item"], complete)
+    work_item = state["work_item"]
+    try:
+        result = run_worker(work_item, complete)
+    except ModelCallError as exc:
+        _log_failure(
+            state, "department", exc.detail_code, department=work_item["department_id"], retryable=exc.retryable
+        )
+        raise
     return {"department_results": [result]}
 
 
@@ -144,11 +171,11 @@ def synthesize_node(state: IntakeState) -> dict:
             excerpts=excerpts,
         )
     except HandoffRejected as exc:
+        _log_failure(state, "handoff", exc.reason_code)
         return {
             "outcome": "failed",
             "outcome_reason_code": "processing_failed",
             "safe_markdown": "",
-            "handoff_error": exc.reason_code,
         }
     return {
         "handoff": handoff.model_dump(),

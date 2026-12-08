@@ -18,3 +18,4 @@
 | OWASP Top 10:2021 audit | Local audit, two Compose critical fixes, and the report under `docs/security/owasp/` | [owasp-top10-2021.md](owasp-top10-2021.md) | OWASP 2021, Flower, Redis, issuer, prompt injection |
 | NIST security practices | In-process staff model budget, safe decision log, and the six-function report | [nist-security-practices.md](nist-security-practices.md) | quota, guard log, CSF, rate_limited |
 | Incident manager | SQL incident list, seed, and staff registration beside the legacy CSV analyzer | [incident-manager.md](incident-manager.md) | managed_incident, seed_incidents, /api/incidents |
+| RFP intake | Institutional PDF analysis and validated department handoff | [rfp-intake.md](rfp-intake.md) | Meridian, Celery, department schema, stage diagnostics |

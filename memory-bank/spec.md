@@ -1,5 +1,14 @@
 # Spec — Active iteration
 
+## Live RFP intake and drafting
+
+- Each department prompt specifies the exact department ID and string arrays required by the existing validator.
+- Worker logs identify the failure stage, department when applicable, and internal reason code. Keep the public failure message and retry behavior unchanged; never include document or model reply text in the diagnostic.
+- The existing clean Meridian ticket reaches `intake_complete` using the local worker and live provider.
+- Drafting prompts specify the response fields and limits accepted by `DraftSection`; validation stays strict and failure diagnostics omit model reply text.
+- Reuse the completed Meridian intake and verify the drafting worker persists evaluated outcomes for all three departments. Human approval is separate.
+- On approval start, show actionable guidance when department approvers are not configured. Do not treat other conflicts as duplicates, render arbitrary error details, or change authorization.
+
 ## Incident manager
 
 1. Persist incidents in the existing SQLModel database. Seed `scripts/incidents-healthcore.csv` through `scripts/seed_incidents.py`. Do not seed on API startup.
@@ -132,7 +141,7 @@
 
 - [x] Required memory-bank files exist at `memory-bank/` root.
 - [x] OWASP Top 10:2021 report, inventory, baseline, and remediation notes exist under `docs/security/owasp/`. Host SSH and firewall remain blocked.
-- [x] Completed iterations archived: `2026-07-29-monorepo-ai-frontend`, `2026-08-28-supplier-directory`, `2026-08-28-staff-auth`, `2026-08-31-error-handling`, `2026-09-04-bullet-proof`, `2026-09-18-inventory-api`, `2026-09-18-inventory-backoffice-ui`, `2026-09-23-docker-compose`, `2026-09-23-web-vitals`, `2026-09-24-serialization`, `2026-09-30-caching-optimisation`, `2026-10-14-telemetry`, `2026-10-21-data-pipeline`, `2026-11-04-background-processes`, `2026-11-04-message-queue`, `2026-11-05-sales-forecast-model`, `2026-11-07-regression-model-eval`, `2026-11-12-mcp-oauth-tools`, `2026-11-13-agent-memory`, `2026-11-18-agent-gaurdrails`, `2026-11-27-milestone-9-part-1`, `2026-11-30-milestone-9-part-2`, `2026-12-02-milestone-9-part-3`, `2026-12-02-milestone-10-part-1`, `2026-12-02-milestone-10-part-2`, `2026-12-02-owasp-top-10`, `2026-12-02-nist-security-practices`.
+- [x] Completed iterations archived: `2026-07-29-monorepo-ai-frontend`, `2026-08-28-supplier-directory`, `2026-08-28-staff-auth`, `2026-08-31-error-handling`, `2026-09-04-bullet-proof`, `2026-09-18-inventory-api`, `2026-09-18-inventory-backoffice-ui`, `2026-09-23-docker-compose`, `2026-09-23-web-vitals`, `2026-09-24-serialization`, `2026-09-30-caching-optimisation`, `2026-10-14-telemetry`, `2026-10-21-data-pipeline`, `2026-11-04-background-processes`, `2026-11-04-message-queue`, `2026-11-05-sales-forecast-model`, `2026-11-07-regression-model-eval`, `2026-11-12-mcp-oauth-tools`, `2026-11-13-agent-memory`, `2026-11-18-agent-gaurdrails`, `2026-11-27-milestone-9-part-1`, `2026-11-30-milestone-9-part-2`, `2026-12-02-milestone-9-part-3`, `2026-12-02-milestone-10-part-1`, `2026-12-02-milestone-10-part-2`, `2026-12-02-owasp-top-10`, `2026-12-02-nist-security-practices`, `2026-12-03-incident-manager`.
 - [x] Project `AGENTS.md` points at the global memory-bank file names.
 - [x] AUTH-088 / API-042 / FE-019 implemented; results in [`TESTING.md`](../TESTING.md).
 - [x] `BulletProofApp-Context.md` moved to `memory-bank/archive/2026-09-04-bullet-proof/`.

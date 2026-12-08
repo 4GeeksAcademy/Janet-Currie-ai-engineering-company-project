@@ -120,15 +120,11 @@ export function IncidentAnalyzer() {
   return (
     <div className="mx-auto max-w-5xl space-y-8">
       <div>
-        <p className="text-sm font-semibold uppercase tracking-wide text-sky-700">
-          Patient Experience
-        </p>
-        <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">
+        <h2 className="text-3xl font-semibold tracking-tight text-slate-900">
           Incident analysis
         </h2>
         <p className="mt-3 max-w-2xl text-slate-600">
-          Upload a HealthCore incident export for offline-style validation and summary metrics.
-          Patient identifiers are never shown in results or downloads.
+          Upload a CSV. This analysis does not change saved incidents.
         </p>
       </div>
 

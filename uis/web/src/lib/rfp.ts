@@ -224,10 +224,25 @@ export async function startApproval(ticketId: string): Promise<TicketAccepted> {
     const accepted = await readJson<TicketAccepted>(response);
     if (accepted.ticket_id) return accepted;
   }
+  if (response.status === 409) {
+    const body = await response.json().catch(() => null);
+    throw new RfpApprovalStartError(body?.detail === "Approval owners are not configured.");
+  }
   if (!response.ok) {
     await parseError(response);
   }
   return readJson<TicketAccepted>(response);
+}
+
+export class RfpApprovalStartError extends Error {
+  constructor(missingApprovers: boolean) {
+    super(
+      missingApprovers
+        ? "Approval owners are not configured. Ask an administrator to assign the Revenue, Clinical, and Compliance approvers."
+        : "Approval review could not start. Refresh the ticket and try again.",
+    );
+    this.name = "RfpApprovalStartError";
+  }
 }
 
 export async function submitDecision(
