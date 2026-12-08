@@ -26,4 +26,4 @@ def classify(markdown: str, complete: CompleteFn) -> Classification:
     except ModelCallError:
         raise
     except (ValidationError, TypeError, ValueError) as exc:
-        raise ModelCallError("processing_failed", retryable=False) from exc
+        raise ModelCallError("processing_failed", retryable=False, detail_code="invalid_classification_schema") from exc

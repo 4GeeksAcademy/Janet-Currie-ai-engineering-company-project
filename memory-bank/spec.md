@@ -1,5 +1,14 @@
 # Spec — Active iteration
 
+## Live RFP intake and drafting
+
+- Each department prompt specifies the exact department ID and string arrays required by the existing validator.
+- Worker logs identify the failure stage, department when applicable, and internal reason code. Keep the public failure message and retry behavior unchanged; never include document or model reply text in the diagnostic.
+- The existing clean Meridian ticket reaches `intake_complete` using the local worker and live provider.
+- Drafting prompts specify the response fields and limits accepted by `DraftSection`; validation stays strict and failure diagnostics omit model reply text.
+- Reuse the completed Meridian intake and verify the drafting worker persists evaluated outcomes for all three departments. Human approval is separate.
+- On approval start, show actionable guidance when department approvers are not configured. Do not treat other conflicts as duplicates, render arbitrary error details, or change authorization.
+
 ## Incident manager
 
 1. Persist incidents in the existing SQLModel database. Seed `scripts/incidents-healthcore.csv` through `scripts/seed_incidents.py`. Do not seed on API startup.

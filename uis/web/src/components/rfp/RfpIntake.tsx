@@ -17,6 +17,7 @@ import {
   DecisionBody,
   DepartmentView,
   MAX_PDF_BYTES,
+  RfpApprovalStartError,
   TicketDetail,
   TicketSummary,
   getFinalDocument,
@@ -200,7 +201,7 @@ export function RfpIntake({ pollDelayMs = 1000, arrivalConnect = connectRfpStrea
       });
       setPollToken((value) => value + 1);
     } catch (err: unknown) {
-      setError(toUserMessage(err));
+      setError(err instanceof RfpApprovalStartError ? err.message : toUserMessage(err));
     } finally {
       busy.current = false;
     }

@@ -6,6 +6,8 @@ Standing decisions that still constrain work. Completed-iteration snapshots: [`a
 
 | Decision | Rationale |
 |----------|-----------|
+| Put the expected JSON shape and list limits in each intake department prompt; keep strict validation and log only safe stage/reason codes | The live provider returned non-list key aspects and non-string source references for Meridian. Keeping the schema avoids silently dropping or coercing malformed content. |
+| Show the required draft JSON shape and ask for the intake aspect wording in proposal prompts | The live provider omitted all three required top-level fields, and the unchanged relevance evaluator matches aspect text literally. Malformed drafts still fail; logs omit the raw validation input. |
 | Compliance scope accepts ordinary wording for no-shows, cancellations, charges, and fees | Staff do not need the exact hyphenated token before a policy search; patient, breach, vendor, and instruction blocks stay first |
 | Manager incidents use SQLModel tables `managed_incident`, `managed_incident_import`, and `managed_incident_status_event` | Reuses the existing database and `init_db()` without a second store |
 | CSV validation lives in `packages/shared/incident_rules`; `scripts/src` reexports it | Analyzer, seed, and API share one first-match validator |

@@ -2,6 +2,8 @@
 
 ## Goal
 
+Use the local Meridian RFP ticket to verify that intake and proposal drafting complete with the live model. Keep the existing staff workflow, privacy checks, and human approval boundary. Diagnosis and prompt changes live under `data/pipelines/rfp_intake/`.
+
 The staff incident manager stays in [`docs/incidents/incident-manager.md`](../docs/incidents/incident-manager.md). Its brief is archived at [`archive/2026-12-03-incident-manager/incident-manager-context.md`](archive/2026-12-03-incident-manager/incident-manager-context.md). Historical CSV rows are seeded into SQLModel. The analyzer upload stays a legacy page and does not write manager rows.
 
 The OWASP brief is archived at [`archive/2026-12-02-owasp-top-10/OWASP1-context.md`](archive/2026-12-02-owasp-top-10/OWASP1-context.md). The NIST brief is archived at [`archive/2026-12-02-nist-security-practices/nist-context.md`](archive/2026-12-02-nist-security-practices/nist-context.md). The reports stay in [`docs/security/owasp/`](../docs/security/owasp/) and [`docs/security/nist/`](../docs/security/nist/). SOAP signing, patient notification, and cross-clinic referral stay out of scope.

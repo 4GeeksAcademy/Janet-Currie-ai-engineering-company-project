@@ -53,6 +53,24 @@ describe("approval client", () => {
     expect(api.apiFetch).toHaveBeenCalledWith("/rfp/tickets/t-1/approval-workflow", { method: "POST" });
   });
 
+  it("explains the missing approver setup instead of reporting a duplicate", async () => {
+    api.apiFetch.mockResolvedValue({
+      ok: false,
+      status: 409,
+      json: async () => ({ detail: "Approval owners are not configured." }),
+    });
+    await expect(startApproval("t-1")).rejects.toThrow("Ask an administrator to assign");
+  });
+
+  it("does not display arbitrary details from other approval conflicts", async () => {
+    api.apiFetch.mockResolvedValue({
+      ok: false,
+      status: 409,
+      json: async () => ({ detail: "Private server detail" }),
+    });
+    await expect(startApproval("t-1")).rejects.toThrow("Approval review could not start.");
+  });
+
   it("polls only while work is queued, running, or retrying", () => {
     expect(isTerminal({ status: "waiting_for_approval", processing_state: "running" })).toBe(false);
     expect(isTerminal({ status: "waiting_for_approval", processing_state: "queued" })).toBe(false);

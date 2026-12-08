@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RfpIntake } from "@/components/rfp/RfpIntake";
 import { ApiHttpError, clearAccessToken } from "@/lib/apiClient";
-import type { TicketDetail } from "@/lib/rfp";
+import { RfpApprovalStartError, type TicketDetail } from "@/lib/rfp";
 
 jest.mock("@/lib/rfp", () => {
   const actual = jest.requireActual("@/lib/rfp");
@@ -331,6 +331,25 @@ describe("RfpIntake", () => {
     await user.click(screen.getByRole("button", { name: "Upload PDF" }));
     await user.click(await screen.findByRole("button", { name: "Start approval review" }));
     expect(rfp.startApproval).toHaveBeenCalledWith("t-1");
+  });
+
+  it("shows the missing approver setup when starting review is blocked", async () => {
+    rfp.uploadRfp.mockResolvedValue({ ticket_id: "t-1", status: "analyzing", processing_state: "queued" });
+    rfp.getTicket.mockResolvedValue({
+      ...completed(),
+      status: "needs_human_review",
+      part2_ready: true,
+    });
+    rfp.startApproval.mockRejectedValue(new RfpApprovalStartError(true));
+    const user = userEvent.setup();
+    render(<RfpIntake pollDelayMs={20} />);
+    await user.upload(screen.getByLabelText("RFP PDF"), new File(["%PDF"], "request.pdf", { type: "application/pdf" }));
+    await user.click(screen.getByRole("button", { name: "Upload PDF" }));
+    await user.click(await screen.findByRole("button", { name: "Start approval review" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Ask an administrator to assign the Revenue, Clinical, and Compliance approvers.",
+    );
   });
 
   it("lets one owner decide while another department stays available", async () => {
